@@ -1,0 +1,6 @@
+@JamelaCkinics_HostAddress = http://localhost:5237
+
+GET {{JamelaCkinics_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

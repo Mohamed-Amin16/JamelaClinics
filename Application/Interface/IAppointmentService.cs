@@ -1,0 +1,28 @@
+﻿using Application.DTOs;
+using Application.DTOs.Appointment;
+using Domain.Common;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace Application.Interface
+{
+    public interface IAppointmentService
+    {
+        Task<ApiResponse<bool>> CreateAppointmentAsync(CreateAppointmentDto model, string currentUserId);
+        Task<ApiResponse<PagedResult<AppointmentResponseDto>>> GetAppointmentsReportAsync(AppointmentQueryParameters queryParams);
+
+
+        Task<byte[]> ExportAppointmentsToExcelAsync(AppointmentQueryParameters queryParams);
+
+        Task<ApiResponse<bool>> CancelAppointmentAsync(int appointmentId, string currentUserId);
+        Task<ApiResponse<bool>> MarkAppointmentAsPaidAsync(int appointmentId, string currentUserId);
+        Task<ApiResponse<bool>> CompleteAppointmentAsync(int appointmentId, string currentUserId);
+        Task<ApiResponse<List<AppointmentResponseDto>>> GetAppointmentsByScheduleIdAsync(int scheduleId);
+        Task<ApiResponse<bool>> UpdateAppointmentAsync(UpdateAppointmentDto model, string currentUserId);
+        Task<ApiResponse<AppointmentStatisticsResponseDto>> GetAppointmentsStatisticsAsync(AppointmentStatisticsQueryParameters queryParams);
+
+    }
+}

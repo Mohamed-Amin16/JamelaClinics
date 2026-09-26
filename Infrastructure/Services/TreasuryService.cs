@@ -1,0 +1,255 @@
+﻿using Application.DTOs;
+using Application.DTOs.TreasuryTransaction;
+using Application.Interface;
+using Domain.Common;
+using Domain.Entities;
+using Domain.Enums;
+using Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace Infrastructure.Services
+{
+    public class TreasuryService : ITreasuryService
+    {
+        private readonly ApplicationDbContext _context;
+
+        public TreasuryService(ApplicationDbContext context)
+        {
+            _context = context;
+        }
+
+        public async Task<ApiResponse<bool>> AddExpenseAsync(CreateExpenseDto dto, string currentUserId)
+        {
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == currentUserId);
+            if (user == null)
+                return new ApiResponse<bool>("المستخدم الحالي غير موجود في النظام", 404, false);
+
+            TimeZoneInfo egyptTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
+            DateTime egyptNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, egyptTimeZone);
+
+            var transaction = new TreasuryTransaction
+            {
+                Type = TransactionType.Expense,
+                Amount = dto.Amount,
+                Description = dto.Description,
+                UserId = currentUserId,
+                AppointmentId = null,
+                CreatedAt = egyptNow
+            };
+
+            _context.TreasuryTransactions.Add(transaction);
+            await _context.SaveChangesAsync();
+
+            return new ApiResponse<bool>(true, "تم خصم المصروف وتسجيل الحركة في الخزينة بنجاح", 200, true);
+        }
+
+        public async Task<ApiResponse<PagedResult<TreasuryTransactionResponseDto>>> GetTreasuryTransactionsReportAsync(TreasuryQueryParameters queryParams)
+        {
+            var query = _context.TreasuryTransactions
+                .Include(t => t.User)
+                .Include(t => t.Appointment)
+                .AsQueryable();
+
+            if (queryParams.Type.HasValue)
+            {
+                query = query.Where(t => t.Type == queryParams.Type.Value);
+            }
+
+            TimeZoneInfo egyptTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
+            DateTime egyptNowTime = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, egyptTimeZone);
+            DateOnly egyptToday = DateOnly.FromDateTime(egyptNowTime);
+
+            DateOnly? filterFrom = queryParams.FromDate;
+            DateOnly? filterTo = queryParams.DateTo;
+
+            if (queryParams.Period.HasValue)
+            {
+                switch (queryParams.Period.Value)
+                {
+                    case TreasuryPeriod.Today:
+                        filterFrom = egyptToday;
+                        filterTo = egyptToday;
+                        break;
+
+                    case TreasuryPeriod.ThisMonth:
+                        filterFrom = new DateOnly(egyptToday.Year, egyptToday.Month, 1);
+                        filterTo = filterFrom.Value.AddMonths(1).AddDays(-1);
+                        break;
+
+                    case TreasuryPeriod.ThisYear:
+                        filterFrom = new DateOnly(egyptToday.Year, 1, 1);
+                        filterTo = new DateOnly(egyptToday.Year, 12, 31);
+                        break;
+
+                    case TreasuryPeriod.Custom:
+                        break;
+                }
+            }
+
+            if (filterFrom.HasValue)
+            {
+                DateTime fromDateTime = filterFrom.Value.ToDateTime(TimeOnly.MinValue);
+                query = query.Where(t => t.CreatedAt >= fromDateTime);
+            }
+
+            if (filterTo.HasValue)
+            {
+                DateTime toDateTime = filterTo.Value.ToDateTime(TimeOnly.MaxValue);
+                query = query.Where(t => t.CreatedAt <= toDateTime);
+            }
+
+            query = query.OrderByDescending(t => t.CreatedAt).ThenByDescending(t => t.Id);
+
+            int totalCount = await query.CountAsync();
+
+            var pagedData = await query
+                .Skip((queryParams.PageNumber - 1) * queryParams.PageSize)
+                .Take(queryParams.PageSize)
+                .Select(t => new TreasuryTransactionResponseDto
+                {
+                    Id = t.Id,
+                    Type = t.Type,
+                    Amount = t.Amount,
+                    Description = t.Description,
+                    AppointmentId = t.AppointmentId,
+                    UserName = t.User != null ? t.User.FullName : "غير متوفر",
+                    CreatedAt = t.CreatedAt
+                })
+                .ToListAsync();
+
+            var pagedResult = new PagedResult<TreasuryTransactionResponseDto>
+            {
+                Items = pagedData,
+                PageNumber = queryParams.PageNumber,
+                PageSize = queryParams.PageSize,
+                TotalCount = totalCount
+            };
+
+            return new ApiResponse<PagedResult<TreasuryTransactionResponseDto>>(pagedResult, "تم جلب تقرير حركات الخزينة بنجاح", 200, true);
+        }
+
+        public async Task<ApiResponse<TreasuryReportResponseDto>> GetTreasurySummaryAsync(TreasuryQueryParameters queryParams)
+        {
+            var query = _context.TreasuryTransactions.AsQueryable();
+
+            TimeZoneInfo egyptTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
+            DateTime egyptNowTime = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, egyptTimeZone);
+            DateOnly egyptToday = DateOnly.FromDateTime(egyptNowTime);
+
+            DateOnly? filterFrom = queryParams.FromDate;
+            DateOnly? filterTo = queryParams.DateTo;
+
+            if (queryParams.Period.HasValue)
+            {
+                switch (queryParams.Period.Value)
+                {
+                    case TreasuryPeriod.Today:
+                        filterFrom = egyptToday;
+                        filterTo = egyptToday;
+                        break;
+
+                    case TreasuryPeriod.ThisMonth:
+                        filterFrom = new DateOnly(egyptToday.Year, egyptToday.Month, 1);
+                        filterTo = filterFrom.Value.AddMonths(1).AddDays(-1);
+                        break;
+
+                    case TreasuryPeriod.ThisYear:
+                        filterFrom = new DateOnly(egyptToday.Year, 1, 1);
+                        filterTo = new DateOnly(egyptToday.Year, 12, 31);
+                        break;
+
+                    case TreasuryPeriod.Custom:
+                        break;
+                }
+            }
+
+            if (filterFrom.HasValue)
+            {
+                DateTime fromDateTime = filterFrom.Value.ToDateTime(TimeOnly.MinValue);
+                query = query.Where(t => t.CreatedAt >= fromDateTime);
+            }
+
+            if (filterTo.HasValue)
+            {
+                DateTime toDateTime = filterTo.Value.ToDateTime(TimeOnly.MaxValue);
+                query = query.Where(t => t.CreatedAt <= toDateTime);
+            }
+
+            decimal totalIncome = await query
+                .Where(t => t.Type == TransactionType.Income)
+                .SumAsync(t => (decimal?)t.Amount) ?? 0m;
+
+            decimal totalExpense = await query
+                .Where(t => t.Type == TransactionType.Expense)
+                .SumAsync(t => (decimal?)t.Amount) ?? 0m;
+
+            decimal netProfit = totalIncome - totalExpense;
+
+            decimal allTimeIncome = await _context.TreasuryTransactions
+                .Where(t => t.Type == TransactionType.Income)
+                .SumAsync(t => (decimal?)t.Amount) ?? 0m;
+
+            decimal allTimeExpense = await _context.TreasuryTransactions
+                .Where(t => t.Type == TransactionType.Expense)
+                .SumAsync(t => (decimal?)t.Amount) ?? 0m;
+
+            decimal currentTreasuryBalance = allTimeIncome - allTimeExpense;
+
+            var summaryDto = new TreasuryReportResponseDto
+            {
+                TotalIncome = totalIncome,
+                TotalExpense = totalExpense,
+                NetProfit = netProfit,
+                CurrentTreasuryBalance = currentTreasuryBalance
+            };
+
+            return new ApiResponse<TreasuryReportResponseDto>(summaryDto, "تم جلب الملخص المالي للخزينة بنجاح", 200, true);
+        }
+        public async Task<ApiResponse<bool>> UpdateExpenseAsync(int id, CreateExpenseDto dto, string currentUserId)
+        {
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == currentUserId);
+            if (user == null)
+                return new ApiResponse<bool>("المستخدم الحالي غير موجود في النظام", 404, false);
+
+            var transaction = await _context.TreasuryTransactions.FirstOrDefaultAsync(t => t.Id == id);
+            if (transaction == null)
+                return new ApiResponse<bool>("حركة المصروف غير موجودة", 404, false);
+
+            if (transaction.Type != TransactionType.Expense)
+                return new ApiResponse<bool>("لا يمكن تعديل هذه الحركة بهذه الطريقة", 400, false);
+
+            TimeZoneInfo egyptTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
+            DateTime egyptNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, egyptTimeZone);
+
+            transaction.Amount = dto.Amount;
+            transaction.Description = dto.Description;
+            transaction.UserId = currentUserId; 
+            transaction.CreatedAt = egyptNow;   
+
+            _context.TreasuryTransactions.Update(transaction);
+            await _context.SaveChangesAsync();
+
+            return new ApiResponse<bool>(true, "تم تعديل المصروف وتحديث البيانات بنجاح", 200, true);
+        }
+
+        public async Task<ApiResponse<bool>> DeleteExpenseAsync(int id)
+        {
+            var transaction = await _context.TreasuryTransactions.FirstOrDefaultAsync(t => t.Id == id);
+            if (transaction == null)
+                return new ApiResponse<bool>("حركة المصروف غير موجودة", 404, false);
+
+            if (transaction.Type != TransactionType.Expense)
+                return new ApiResponse<bool>("لا يمكن حذف هذه الحركة بهذه الطريقة", 400, false);
+
+            _context.TreasuryTransactions.Remove(transaction);
+            await _context.SaveChangesAsync();
+
+            return new ApiResponse<bool>(true, "تم حذف المصروف بنجاح", 200, true);
+        }
+    }
+}
