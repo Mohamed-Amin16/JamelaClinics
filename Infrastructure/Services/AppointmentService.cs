@@ -133,7 +133,6 @@ namespace Infrastructure.Services
                 query = query.Where(a => a.EmployeeId == queryParams.EmployeeId);
             }
 
-
             TimeZoneInfo egyptTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
             DateTime egyptNowTime = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, egyptTimeZone);
             DateOnly egyptToday = DateOnly.FromDateTime(egyptNowTime);
@@ -202,6 +201,8 @@ namespace Infrastructure.Services
                     Status = a.Status,
                     ConsultationFee = a.ConsultationFee,
                     DiscountAmount = a.DiscountAmount,
+                    TotalMaterialsCost = a.TotalMaterialsCost,
+                    NetAppointmentAmount = a.NetAppointmentAmount,
                     DoctorPercentage = a.DoctorPercentage,
                     CenterPercentage = a.CenterPercentage,
                     DoctorEarnings = a.DoctorEarnings,
@@ -285,8 +286,13 @@ namespace Infrastructure.Services
                                  a.Status == AppointmentStatus.InProgress ? "مدفوع (قيد التنفيذ)" :
                                  a.Status == AppointmentStatus.Completed ? "مكتمل" : a.Status.ToString(),
                     a.ConsultationFee,
-                    a.DiscountAmount, // <-- إضافة الخصم
-                    NetFee = a.ConsultationFee - a.DiscountAmount, // الصافي المحصل
+                    a.DiscountAmount,
+                    NetFee = a.ConsultationFee - a.DiscountAmount,
+
+                    // إضافة تكلفة الأدوات والصافي الجديد للإكسيل
+                    a.TotalMaterialsCost,
+                    a.NetAppointmentAmount,
+
                     a.DoctorPercentage,
                     a.CenterPercentage,
                     a.DoctorEarnings,
@@ -300,7 +306,7 @@ namespace Infrastructure.Services
 
             worksheet.RightToLeft = true;
 
-            // تحديث العناوين وإضافة أعمدة الخصم والصافي
+            // عناوين الأعمدة (تمت إضافة أعمدة الأدوات وأصبح إجمالي الأعمدة 19 عموداً)
             worksheet.Cell(1, 1).Value = "م";
             worksheet.Cell(1, 2).Value = "اسم المريض";
             worksheet.Cell(1, 3).Value = "رقم الهاتف";
@@ -311,13 +317,15 @@ namespace Infrastructure.Services
             worksheet.Cell(1, 8).Value = "الموظف المسئول";
             worksheet.Cell(1, 9).Value = "الحالة ودفع الكشف";
             worksheet.Cell(1, 10).Value = "سعر الكشف";
-            worksheet.Cell(1, 11).Value = "قيمة الخصم";    // عمود جديد
-            worksheet.Cell(1, 12).Value = "الصافي المحصل"; // عمود جديد
-            worksheet.Cell(1, 13).Value = "نسبة الطبيب %";
-            worksheet.Cell(1, 14).Value = "أرباح الطبيب";
-            worksheet.Cell(1, 15).Value = "نسبة العيادة %";
-            worksheet.Cell(1, 16).Value = "أرباح العيادة";
-            worksheet.Cell(1, 17).Value = "تاريخ الإنشاء";
+            worksheet.Cell(1, 11).Value = "قيمة الخصم";
+            worksheet.Cell(1, 12).Value = "الصافي المحصل";
+            worksheet.Cell(1, 13).Value = "تكلفة الأدوات";       // <-- عمود جديد
+            worksheet.Cell(1, 14).Value = "الصافي بعد الأدوات";    // <-- عمود جديد
+            worksheet.Cell(1, 15).Value = "نسبة الطبيب %";
+            worksheet.Cell(1, 16).Value = "أرباح الطبيب";
+            worksheet.Cell(1, 17).Value = "نسبة العيادة %";
+            worksheet.Cell(1, 18).Value = "أرباح العيادة";
+            worksheet.Cell(1, 19).Value = "تاريخ الإنشاء";
 
             var headerRow = worksheet.Row(1);
             headerRow.Style.Font.Bold = true;
@@ -336,20 +344,22 @@ namespace Infrastructure.Services
                 worksheet.Cell(rowIdx, 8).Value = item.EmployeeName;
                 worksheet.Cell(rowIdx, 9).Value = item.StatusText;
                 worksheet.Cell(rowIdx, 10).Value = item.ConsultationFee;
-                worksheet.Cell(rowIdx, 11).Value = item.DiscountAmount; // تعبئة الخصم
+                worksheet.Cell(rowIdx, 11).Value = item.DiscountAmount;
                 worksheet.Cell(rowIdx, 12).Value = item.NetFee;
-                worksheet.Cell(rowIdx, 13).Value = item.DoctorPercentage;
-                worksheet.Cell(rowIdx, 14).Value = item.DoctorEarnings;
-                worksheet.Cell(rowIdx, 15).Value = item.CenterPercentage;
-                worksheet.Cell(rowIdx, 16).Value = item.CenterEarnings;
-                worksheet.Cell(rowIdx, 17).Value = item.CreatedAt;
+                worksheet.Cell(rowIdx, 13).Value = item.TotalMaterialsCost;      // تعبئة تكلفة الأدوات
+                worksheet.Cell(rowIdx, 14).Value = item.NetAppointmentAmount;    // تعبئة الصافي بعد الأدوات
+                worksheet.Cell(rowIdx, 15).Value = item.DoctorPercentage;
+                worksheet.Cell(rowIdx, 16).Value = item.DoctorEarnings;
+                worksheet.Cell(rowIdx, 17).Value = item.CenterPercentage;
+                worksheet.Cell(rowIdx, 18).Value = item.CenterEarnings;
+                worksheet.Cell(rowIdx, 19).Value = item.CreatedAt;
                 rowIdx++;
             }
 
             if (rowIdx > 2)
             {
-                // تم تعديل النطاق ليناسب إجمالي الـ 17 عموداً
-                var dataRange = worksheet.Range(1, 1, rowIdx - 1, 17);
+                // تحديث النطاق ليغطي الـ 19 عموداً بدلاً من 17
+                var dataRange = worksheet.Range(1, 1, rowIdx - 1, 19);
                 dataRange.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
                 dataRange.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
             }
@@ -370,8 +380,8 @@ namespace Infrastructure.Services
         public async Task<ApiResponse<bool>> CancelAppointmentAsync(int appointmentId, string currentUserId)
         {
             var appointment = await _context.Appointments
-                    .Include(a => a.TreasuryTransaction)
-                    .FirstOrDefaultAsync(a => a.Id == appointmentId);
+              .Include(a => a.TreasuryTransaction)
+              .FirstOrDefaultAsync(a => a.Id == appointmentId);
 
             if (appointment == null)
                 return new ApiResponse<bool>("الحجز غير موجود", 404, false);
@@ -404,7 +414,7 @@ namespace Infrastructure.Services
         public async Task<ApiResponse<bool>> MarkAppointmentAsPaidAsync(int appointmentId, string currentUserId)
         {
             var appointment = await _context.Appointments
-                     .Include(a => a.TreasuryTransaction)
+                     .Include(a => a.TreasuryTransaction) // جلب حركة الخزينة المرتبطة (إن وجدت)
                      .FirstOrDefaultAsync(a => a.Id == appointmentId);
 
             if (appointment == null)
@@ -424,10 +434,11 @@ namespace Infrastructure.Services
 
             TimeZoneInfo egyptTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
             DateTime egyptCurrentTime = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, egyptTimeZone);
+
+            decimal netPaidAmount = appointment.ConsultationFee - appointment.DiscountAmount;
+
             if (appointment.TreasuryTransaction == null)
             {
-                decimal netPaidAmount = appointment.ConsultationFee - appointment.DiscountAmount;
-
                 var treasuryTransaction = new TreasuryTransaction
                 {
                     Type = TransactionType.Income,
@@ -442,7 +453,8 @@ namespace Infrastructure.Services
             }
             else
             {
-                appointment.TreasuryTransaction.Amount = appointment.ConsultationFee - appointment.DiscountAmount;
+                appointment.TreasuryTransaction.Type = TransactionType.Income;
+                appointment.TreasuryTransaction.Amount = netPaidAmount;
                 appointment.TreasuryTransaction.Description = $"إيراد كشف المريض: {appointment.PatientName} (رقم الحجز: {appointment.Id})";
                 appointment.TreasuryTransaction.UserId = currentUserId;
                 appointment.TreasuryTransaction.CreatedAt = egyptCurrentTime;
@@ -457,30 +469,66 @@ namespace Infrastructure.Services
 
             return new ApiResponse<bool>(true, "تم تحديث حالة الحجز إلى مدفوع (قيد التنفيذ) بنجاح", 200, true);
         }
-
         public async Task<ApiResponse<bool>> CompleteAppointmentAsync(int appointmentId, string currentUserId)
         {
-            var appointment = await _context.Appointments
-                .FirstOrDefaultAsync(a => a.Id == appointmentId);
+            using var transaction = await _context.Database.BeginTransactionAsync();
 
-            if (appointment == null)
-                return new ApiResponse<bool>("الحجز غير موجود", 404, false);
+            try
+            {
+                var appointment = await _context.Appointments
+                    .FirstOrDefaultAsync(a => a.Id == appointmentId);
 
-            if (appointment.Status == AppointmentStatus.Cancelled)
-                return new ApiResponse<bool>("لا يمكن إتمام حجز ملغي", 400, false);
+                if (appointment == null)
+                    return new ApiResponse<bool>("الحجز غير موجود", 404, false);
 
-            var employee = await _context.Employees
+                if (appointment.Status == AppointmentStatus.Cancelled)
+                    return new ApiResponse<bool>("لا يمكن إتمام حجز ملغي", 400, false);
+
+                if (appointment.Status == AppointmentStatus.Completed)
+                    return new ApiResponse<bool>("هذا الحجز مكتمل بالفعل", 400, false);
+
+
+                bool treasuryExists = await _context.TreasuryTransactions
+                .AnyAsync(t => t.AppointmentId == appointmentId);
+
+                //if (treasuryExists)
+                //    return new ApiResponse<bool>("يوجد بالفعل حركة مالية مسجلة لهذا الحجز مسبقاً", 400, false);
+                var employee = await _context.Employees
                 .FirstOrDefaultAsync(e => e.UserId == currentUserId);
 
-            if (employee == null)
-                return new ApiResponse<bool>("المستخدم الحالي ليس موظفاً مسجلاً في النظام", 403, false);
+                bool isAuthorized = (employee != null) || (appointment.DoctorId == currentUserId);
 
-            appointment.Status = AppointmentStatus.Completed;
+                if (!isAuthorized)
+                    return new ApiResponse<bool>("ليس لديك صلاحية لإتمام هذا الحجز", 403, false);
+               
+                appointment.Status = AppointmentStatus.Completed;
 
-            _context.Appointments.Update(appointment);
-            await _context.SaveChangesAsync();
+                var egyptTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
+                var egyptNow = TimeZoneInfo.ConvertTime(DateTime.Now, TimeZoneInfo.Local, egyptTimeZone);
+               
+                var doctorWalletDeposit = new DoctorWalletTransaction
+                {
+                    DoctorId = appointment.DoctorId,
+                    Type = WalletTransactionType.Deposit,
+                    Amount = appointment.DoctorEarnings,
+                    AppointmentId = appointment.Id,
+                    EmployeeId = employee?.UserId,
+                    Description = $"إيداع أرباح الكشف حجز رقم #{appointment.Id}",
+                    CreatedAt = egyptNow
+                };
+                await _context.DoctorWalletTransactions.AddAsync(doctorWalletDeposit);
 
-            return new ApiResponse<bool>(true, "تم إتمام الحجز بنجاح", 200, true);
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return new ApiResponse<bool>(true, "تم إتمام الحجز وتحويل المستحقات لمحفظة الطبيب بنجاح", 200, true);
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                var errorMessage = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+                return new ApiResponse<bool>($"خطأ قاعدة البيانات: {errorMessage}", 500, false);
+            }
         }
         public async Task<ApiResponse<List<AppointmentResponseDto>>> GetAppointmentsByScheduleIdAsync(int scheduleId)
         {
@@ -597,18 +645,22 @@ namespace Infrastructure.Services
             appointment.CancelledByEmployeeId = null;
 
             bool wasPaid = appointment.Status != AppointmentStatus.Unpaid;
-            bool isNowPaid = model.IsPaid;                                
+            bool isNowPaid = model.IsPaid;
 
+            // استخراج معاملة الإيراد الموجودة مسبقاً (إن وجدت) من الكولكشن
+            var existingIncomeTransaction = appointment.TreasuryTransaction;
             if (wasPaid && !isNowPaid)
             {
-                if (appointment.TreasuryTransaction != null)
+                // لو كان مدفوع وبقى غير مدفوع، بنحذف حركة الإيراد المرتبطة به
+                if (existingIncomeTransaction != null)
                 {
-                    _context.TreasuryTransactions.Remove(appointment.TreasuryTransaction);
+                    _context.TreasuryTransactions.Remove(existingIncomeTransaction);
                 }
                 appointment.Status = AppointmentStatus.Unpaid;
             }
             else if (!wasPaid && isNowPaid)
             {
+                // لو لم يكن مدفوع وأصبح مدفوعاً، بننشئ حركة إيراد جديدة
                 decimal netPaidAmount = model.ConsultationFee - model.DiscountAmount;
 
                 var treasuryTransaction = new TreasuryTransaction
@@ -626,16 +678,17 @@ namespace Infrastructure.Services
             }
             else if (wasPaid && isNowPaid)
             {
+                // لو كان مدفوع وفضل مدفوع (ممكن البيانات اتحدثت)، بنحدث حركة الإيراد أو بننشئها لو مش موجودة
                 decimal netPaidAmount = model.ConsultationFee - model.DiscountAmount;
 
-                if (appointment.TreasuryTransaction != null)
+                if (existingIncomeTransaction != null)
                 {
-                    appointment.TreasuryTransaction.Amount = netPaidAmount;
-                    appointment.TreasuryTransaction.Description = $"إيراد كشف المريض: {model.PatientName} (رقم الحجز: {appointment.Id})";
-                    appointment.TreasuryTransaction.UserId = currentUserId;
-                    appointment.TreasuryTransaction.CreatedAt = egyptCurrentTime;
+                    existingIncomeTransaction.Amount = netPaidAmount;
+                    existingIncomeTransaction.Description = $"إيراد كشف المريض: {model.PatientName} (رقم الحجز: {appointment.Id})";
+                    existingIncomeTransaction.UserId = currentUserId;
+                    existingIncomeTransaction.CreatedAt = egyptCurrentTime;
 
-                    _context.TreasuryTransactions.Update(appointment.TreasuryTransaction);
+                    _context.TreasuryTransactions.Update(existingIncomeTransaction);
                 }
                 else
                 {
@@ -662,8 +715,7 @@ namespace Infrastructure.Services
 
             return new ApiResponse<bool>(true, "تم تحديث بيانات الحجز والخزينة بنجاح", 200, true);
         }
-       
-       
+
         public async Task<ApiResponse<AppointmentStatisticsResponseDto>> GetAppointmentsStatisticsAsync(AppointmentStatisticsQueryParameters queryParams)
         {
             var query = _context.Appointments.AsQueryable();
@@ -741,5 +793,50 @@ namespace Infrastructure.Services
 
             return new ApiResponse<AppointmentStatisticsResponseDto>(stats, "تم جلب إحصائيات الحجوزات بنجاح", 200, true);
         }
+
+        public async Task<ApiResponse<AppointmentDetailsWithMaterialsDto>> GetAppointmentDetailsWithMaterialsAsync(int appointmentId)
+        {
+            var appointment = await _context.Appointments
+                .Include(a => a.AppointmentMaterials)
+                    .ThenInclude(am => am.Material)
+                .FirstOrDefaultAsync(a => a.Id == appointmentId);
+
+            if (appointment == null)
+                return new ApiResponse<AppointmentDetailsWithMaterialsDto>(null, "الموعد غير موجود", 404, false);
+
+            var resultDto = new AppointmentDetailsWithMaterialsDto
+            {
+                Id = appointment.Id,
+                PatientName = appointment.PatientName,
+                PatientPhoneNumber = appointment.PatientPhoneNumber,
+                PatientAddress = appointment.PatientAddress ?? "",
+                VisitType = appointment.VisitType.ToString(),
+                QueueNumber = appointment.QueueNumber,
+                AppointmentDate = appointment.AppointmentDate.ToString("yyyy-MM-dd"),
+                Status = appointment.Status.ToString(),
+
+                ConsultationFee = appointment.ConsultationFee,
+                DiscountAmount = appointment.DiscountAmount,
+                FinalPaidAmount = appointment.ConsultationFee - appointment.DiscountAmount,
+                TotalMaterialsCost = appointment.TotalMaterialsCost,
+                NetAppointmentAmount = appointment.NetAppointmentAmount,
+                DoctorPercentage = appointment.DoctorPercentage,
+                CenterPercentage = appointment.CenterPercentage,
+                DoctorEarnings = appointment.DoctorEarnings,
+                CenterEarnings = appointment.CenterEarnings,
+
+                Materials = appointment.AppointmentMaterials.Select(am => new AppointmentMaterialItemDto
+                {
+                    AppointmentMaterialId = am.Id,
+                    MaterialId = am.MaterialId,
+                    MaterialName = am.Material != null ? am.Material.Name : "غير متوفر",
+                    Quantity = am.Quantity,
+                    UnitPriceAtUsage = am.UnitPriceAtUsage
+                }).ToList()
+            };
+
+            return new ApiResponse<AppointmentDetailsWithMaterialsDto>(resultDto, "تم جلب تفاصيل الحجز والأدوات بنجاح", 200, true);
+        }
+
     }
 }

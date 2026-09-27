@@ -44,6 +44,12 @@ namespace Infrastructure.Data.Configurations
 
             builder.Property(a => a.DiscountAmount)
                 .HasColumnType("decimal(18,2)");
+
+            builder.Property(a => a.NetAppointmentAmount)
+                .HasColumnType("decimal(18,2)");
+
+            builder.Property(a => a.TotalMaterialsCost)
+                .HasColumnType("decimal(18,2)");
             
             builder.HasOne(a => a.DoctorSchedule)
                 .WithMany()
@@ -64,17 +70,21 @@ namespace Infrastructure.Data.Configurations
                        .WithMany(e => e.CancelledAppointments)
                        .HasForeignKey(a => a.CancelledByEmployeeId)
                        .OnDelete(DeleteBehavior.Restrict);
-            
+          
             builder.HasOne(a => a.TreasuryTransaction)
-                   .WithOne(t => t.Appointment)
-                   .HasForeignKey<TreasuryTransaction>(t => t.AppointmentId)
-                   .OnDelete(DeleteBehavior.Restrict);
+                 .WithOne(t => t.Appointment)
+                 .HasForeignKey<TreasuryTransaction>(t => t.AppointmentId)
+                 .OnDelete(DeleteBehavior.Restrict);
 
             builder.HasOne(a => a.DoctorWalletTransaction)
                    .WithOne(t => t.Appointment)
                    .HasForeignKey<DoctorWalletTransaction>(t => t.AppointmentId)
                    .OnDelete(DeleteBehavior.Restrict);
-
+            
+            builder.HasMany(a => a.AppointmentMaterials)
+                   .WithOne(am => am.Appointment)
+                   .HasForeignKey(am => am.AppointmentId)
+                   .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

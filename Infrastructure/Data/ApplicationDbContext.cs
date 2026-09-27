@@ -23,6 +23,11 @@ namespace Infrastructure.Data
         public DbSet<Appointment> Appointments { get; set; }
         public DbSet<UserLoginLog> UserLoginLogs { get; set; }
         public DbSet<TreasuryTransaction> TreasuryTransactions { get; set; }
+        public DbSet<DoctorWalletTransaction> DoctorWalletTransactions { get; set; }
+        public DbSet<AppointmentMaterial> AppointmentMaterials { get; set; }
+        public DbSet<Material> Materials { get; set; }
+
+
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);

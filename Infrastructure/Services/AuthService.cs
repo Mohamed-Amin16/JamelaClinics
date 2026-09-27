@@ -42,6 +42,12 @@ namespace Infrastructure.Services
                 return new ApiResponse<EmployeeResponseDto>("اسم المستخدم مستخدم بالفعل!", 400, false);
             }
 
+            string targetRole = model.RoleName?.Trim() ?? "Reception";
+            if (targetRole != "Reception" && targetRole != "Accountant")
+            {
+                return new ApiResponse<EmployeeResponseDto>("صلاحية المستخدم غير صالحة. يجب أن تكون Reception أو Accountant", 400, false);
+            }
+
             var generatedEmail = $"emp_{Guid.NewGuid().ToString().Substring(0, 8)}@clinic.local";
 
             var user = new User
@@ -60,13 +66,12 @@ namespace Infrastructure.Services
                 return new ApiResponse<EmployeeResponseDto>(errors, 400, false);
             }
 
-            string roleName = "Reception";
-            if (!await _roleManager.RoleExistsAsync(roleName))
+            if (!await _roleManager.RoleExistsAsync(targetRole))
             {
-                await _roleManager.CreateAsync(new IdentityRole(roleName));
+                await _roleManager.CreateAsync(new IdentityRole(targetRole));
             }
 
-            await _userManager.AddToRoleAsync(user, roleName);
+            await _userManager.AddToRoleAsync(user, targetRole);
 
             var employee = new Employee
             {
@@ -85,7 +90,7 @@ namespace Infrastructure.Services
                 FullName = user.FullName
             };
 
-            return new ApiResponse<EmployeeResponseDto>(responseData, "تم تسجيل موظف الاستقبال بنجاح!", 200, true);
+            return new ApiResponse<EmployeeResponseDto>(responseData, $"تم تسجيل الموظف بصلاحية ({targetRole}) بنجاح!", 200, true);
         }
         public async Task<ApiResponse<AuthResponseDto>> LoginAsync(LoginDto dto, string deviceInfo)
         {

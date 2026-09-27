@@ -30,13 +30,16 @@ namespace Domain.Entities
         public AppointmentStatus Status { get; set; } 
         public int QueueNumber { get; set; }
         public decimal ConsultationFee { get; set; }
+        public decimal TotalMaterialsCost { get; set; } = 0m;
+        public decimal NetAppointmentAmount { get; set; } = 0m;
         public decimal DoctorPercentage { get; set; }
         public decimal CenterPercentage { get; set; }
         public decimal DoctorEarnings { get; set; }
         public decimal CenterEarnings { get; set; }
         public decimal DiscountAmount { get; set; } = 0m;
-        public TreasuryTransaction? TreasuryTransaction { get; set; }
 
+        public TreasuryTransaction? TreasuryTransaction { get; set; }
+        public ICollection<AppointmentMaterial> AppointmentMaterials { get; set; } = new HashSet<AppointmentMaterial>();
         public DoctorWalletTransaction? DoctorWalletTransaction { get; set; }
     }
 }

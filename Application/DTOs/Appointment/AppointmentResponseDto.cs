@@ -26,7 +26,9 @@ namespace Application.DTOs.Appointment
         public decimal CenterPercentage { get; set; }
         public decimal DoctorEarnings { get; set; }
         public decimal CenterEarnings { get; set; }
-        public decimal FinalPaidAmount { get; set; }
+        public decimal TotalMaterialsCost { get; set; }
+        public decimal NetAppointmentAmount { get; set; }
+        public decimal FinalPaidAmount => ConsultationFee - DiscountAmount;
         public string CancelledByEmployeeName { get; set; } = string.Empty;
     }
 }

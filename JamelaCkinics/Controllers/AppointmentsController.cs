@@ -2,6 +2,7 @@
 using Application.DTOs.Appointment;
 using Application.Interface;
 using Domain.Common;
+using Infrastructure.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -160,6 +161,20 @@ namespace API.Controllers
 
             if (!result.IsSuccess)
                 return StatusCode(result.StatusCode, result);
+
+            return Ok(result);
+        }
+        [HttpGet("details-with-materials/{appointmentId}")]
+        [ProducesResponseType(typeof(ApiResponse<AppointmentDetailsWithMaterialsDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetAppointmentDetailsWithMaterials(int appointmentId)
+        {
+            var result = await _appointmentService.GetAppointmentDetailsWithMaterialsAsync(appointmentId);
+
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, result);
+            }
 
             return Ok(result);
         }

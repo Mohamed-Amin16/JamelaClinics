@@ -133,6 +133,9 @@ namespace JamelaCkinics
             builder.Services.AddScoped<IDoctorScheduleService, DoctorScheduleService>();
             builder.Services.AddScoped<IAppointmentService, AppointmentService>();
             builder.Services.AddScoped<ITreasuryService, TreasuryService>();
+            builder.Services.AddScoped<IDoctorWalletService, DoctorWalletService>();
+            builder.Services.AddScoped<IMaterialService, MaterialService>();
+            builder.Services.AddScoped<IAppointmentMaterialService, AppointmentMaterialService>();
             //=========Swagger Configuration=========
             builder.Services.AddSwaggerGen(); 
             var app = builder.Build();

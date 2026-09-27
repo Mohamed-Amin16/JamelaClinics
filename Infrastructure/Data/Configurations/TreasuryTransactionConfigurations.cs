@@ -27,11 +27,11 @@ namespace Infrastructure.Data.Configurations
                 .WithMany(u => u.TreasuryTransactions)
                 .HasForeignKey(t => t.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
-
+            
             builder.HasOne(t => t.Appointment)
-                .WithOne(a => a.TreasuryTransaction)
-                .HasForeignKey<TreasuryTransaction>(t => t.AppointmentId)
-                .OnDelete(DeleteBehavior.Restrict);
+                  .WithOne(a => a.TreasuryTransaction)
+                  .HasForeignKey<TreasuryTransaction>(t => t.AppointmentId)
+                  .OnDelete(DeleteBehavior.Restrict);
         }
     }
 }
