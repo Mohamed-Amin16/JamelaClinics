@@ -20,8 +20,10 @@ namespace Domain.Entities
         public virtual Appointment? Appointment { get; set; }
         public string? UserId { get; set; }
         public User? User { get; set; }
-
+        public int? OfferOrderId { get; set; }
+        public OfferOrder? OfferOrder { get; set; }
         public DateTime CreatedAt { get; set; }
+        public  DoctorWalletTransaction? DoctorWalletTransaction { get; set; }
     }
 
     

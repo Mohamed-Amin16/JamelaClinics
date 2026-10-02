@@ -58,6 +58,7 @@ namespace Infrastructure.Services
             return new ApiResponse<IEnumerable<DoctorScheduleResponseDto>>(result, "تم جلب جدول مواعيد الطبيب بنجاح", 200, true);
         }
 
+
         public async Task<ApiResponse<DoctorScheduleResponseDto>> GetScheduleByIdAsync(int scheduleId)
         {
             var schedule = await _context.DoctorSchedules
@@ -267,5 +268,6 @@ namespace Infrastructure.Services
 
             return new ApiResponse<List<DoctorScheduleDayResponseDto>>(schedules, "تم جلب مواعيد اليوم بنجاح", 200, true);
         }
+      
     }
 }

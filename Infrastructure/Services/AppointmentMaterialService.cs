@@ -125,6 +125,7 @@ namespace Infrastructure.Services
                     Id = am.Id,
                     MaterialId = am.MaterialId,
                     MaterialName = am.Material.Name,
+                    Description=am.Material.Description,
                     Quantity = am.Quantity,
                     UnitPriceAtUsage = am.UnitPriceAtUsage
                 })
@@ -137,7 +138,7 @@ namespace Infrastructure.Services
             decimal totalMaterialsCost = appointment.AppointmentMaterials
                 .Sum(am => am.Quantity * am.UnitPriceAtUsage);
 
-            decimal netPool = appointment.ConsultationFee - totalMaterialsCost;
+            decimal netPool = appointment.ConsultationFee - totalMaterialsCost-appointment.DiscountAmount;
             if (netPool < 0)
             {
                 return (false, "عذراً، تكلفة الأدوات المطلوبة تتجاوز إجمالي قيمة الكشف ولا يمكن إتمام الإضافة");

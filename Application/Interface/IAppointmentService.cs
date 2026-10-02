@@ -25,6 +25,8 @@ namespace Application.Interface
         Task<ApiResponse<AppointmentStatisticsResponseDto>> GetAppointmentsStatisticsAsync(AppointmentStatisticsQueryParameters queryParams);
         Task<ApiResponse<AppointmentDetailsWithMaterialsDto>> GetAppointmentDetailsWithMaterialsAsync(int appointmentId);
 
+        Task<ApiResponse<List<AppointmentSummaryResponseDto>>> GetMyTodayAppointmentsSummaryAsync(string userId);
+
 
     }
 }

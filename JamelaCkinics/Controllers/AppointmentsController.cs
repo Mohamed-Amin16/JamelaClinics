@@ -80,6 +80,7 @@ namespace API.Controllers
 
             return Ok(result);
         }
+
         [HttpPatch("{id}/pay")]
         [Authorize(Roles = "Reception,Admin")]
         public async Task<IActionResult> MarkAsPaid(int id)
@@ -98,7 +99,7 @@ namespace API.Controllers
         }
 
         [HttpPatch("{id}/complete")]
-        [Authorize(Roles = "Reception,Admin")]
+        [Authorize(Roles = "Reception,Doctor")]
         public async Task<IActionResult> CompleteAppointment(int id)
         {
             string currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -113,6 +114,7 @@ namespace API.Controllers
 
             return Ok(result);
         }
+
         [HttpGet("schedule/{scheduleId}")]
         //[Authorize(Roles = "Reception,Admin,Doctor")] // حدد الصلاحيات المناسبة حسب سيستمك
         public async Task<IActionResult> GetAppointmentsBySchedule(int scheduleId)
@@ -124,6 +126,7 @@ namespace API.Controllers
 
             return Ok(result);
         }
+
         [HttpPut("update")]
         [Authorize(Roles = "Reception,Admin")]
         [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
@@ -170,6 +173,30 @@ namespace API.Controllers
         public async Task<IActionResult> GetAppointmentDetailsWithMaterials(int appointmentId)
         {
             var result = await _appointmentService.GetAppointmentDetailsWithMaterialsAsync(appointmentId);
+
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, result);
+            }
+
+            return Ok(result);
+        }
+
+        [HttpGet("my-today-appointments-summary")]
+        [Authorize(Roles = "Doctor")]
+        [ProducesResponseType(typeof(ApiResponse<List<AppointmentSummaryResponseDto>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetMyTodayAppointmentsSummary()
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Unauthorized(new ApiResponse<object>(null, "غير مرخص لك بالوصول", 401, false));
+            }
+
+            var result = await _appointmentService.GetMyTodayAppointmentsSummaryAsync(userId);
 
             if (!result.IsSuccess)
             {

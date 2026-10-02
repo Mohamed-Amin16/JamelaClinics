@@ -16,6 +16,8 @@ namespace Application.Interface
         Task<ApiResponse<TreasuryReportResponseDto>> GetTreasurySummaryAsync(TreasuryQueryParameters queryParams);
 
         Task<ApiResponse<bool>> DeleteExpenseAsync(int id);
+        Task<byte[]> ExportTreasuryTransactionsToExcelAsync(TreasuryQueryParameters queryParams);
+
 
         Task<ApiResponse<bool>> UpdateExpenseAsync(int id, CreateExpenseDto dto, string currentUserId);
     }

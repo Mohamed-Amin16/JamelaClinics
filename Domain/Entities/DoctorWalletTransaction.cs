@@ -28,6 +28,8 @@ namespace Domain.Entities
 
         public required string Description { get; set; }
 
-        public DateTime CreatedAt { get; set; } 
+        public DateTime CreatedAt { get; set; }
+        public int? TreasuryTransactionId { get; set; }
+        public TreasuryTransaction? TreasuryTransaction { get; set; }
     }
 }

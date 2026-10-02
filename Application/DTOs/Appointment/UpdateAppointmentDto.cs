@@ -24,6 +24,6 @@ namespace Application.DTOs.Appointment
 
         public decimal ConsultationFee { get; set; }
         public decimal DiscountAmount { get; set; } = 0m;
-        public bool IsPaid { get; set; } = false;
+        
     }
 }

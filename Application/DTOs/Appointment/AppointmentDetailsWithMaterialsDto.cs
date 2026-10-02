@@ -36,6 +36,8 @@ namespace Application.DTOs.Appointment
         public int AppointmentMaterialId { get; set; }
         public int MaterialId { get; set; }
         public string MaterialName { get; set; } = string.Empty;
+
+        public string Description { get; set; } = string.Empty;
         public int Quantity { get; set; }
         public decimal UnitPriceAtUsage { get; set; }
         public decimal TotalPrice => Quantity * UnitPriceAtUsage;

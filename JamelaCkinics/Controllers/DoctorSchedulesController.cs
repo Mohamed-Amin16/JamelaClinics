@@ -1,8 +1,11 @@
 ﻿using Application.DTOs.DoctorSchedules;
 using Application.Interface;
 using Domain.Common;
+using Infrastructure.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace API.Controllers
 {
@@ -142,5 +145,7 @@ namespace API.Controllers
 
             return Ok(result);
         }
+
+    
     }
 }

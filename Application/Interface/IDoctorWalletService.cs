@@ -15,7 +15,7 @@ namespace Application.Interface
         Task<ApiResponse<PagedResult<DoctorWalletTransactionDto>>> GetDoctorWalletTransactionsPagedAsync(DoctorWalletFilterDto filter);
         Task<ApiResponse<bool>> DepositToWalletAsync(DoctorDepositDto dto, string employeeUserId);
         Task<ApiResponse<bool>> WithdrawFromWalletAsync(DoctorWithdrawDto dto, string employeeUserId);
-
-
+        Task<ApiResponse<DoctorWalletTransactionDto>> GetWalletTransactionByIdAsync(int id);
+        Task<ApiResponse<bool>> DeleteWalletTransactionAsync(int transactionId);
     }
 }

@@ -42,6 +42,11 @@ namespace Infrastructure.Data.Configurations
                    .WithMany(e => e.WalletTransactions)
                    .HasForeignKey(t => t.EmployeeId)
                    .OnDelete(DeleteBehavior.Restrict);
+
+            builder.HasOne(t => t.TreasuryTransaction)
+                   .WithOne(tr => tr.DoctorWalletTransaction)
+                   .HasForeignKey<DoctorWalletTransaction>(t => t.TreasuryTransactionId)
+                   .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

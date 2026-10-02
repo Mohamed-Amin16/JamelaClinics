@@ -21,7 +21,7 @@ namespace API.Controllers
         }
 
         [HttpPost("expense")]
-        [Authorize(Roles = "Reception,Admin,Manager")] // تقدر تعدل الأدوار المسموح لها حسب نظام الصلاحيات عندك
+        [Authorize(Roles = "Reception,Admin,Accountant")] // تقدر تعدل الأدوار المسموح لها حسب نظام الصلاحيات عندك
         [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status401Unauthorized)]
@@ -44,7 +44,6 @@ namespace API.Controllers
         }
 
         [HttpGet("report")]
-        //[Authorize(Roles = "Admin,Manager,Reception")] 
         [ProducesResponseType(typeof(ApiResponse<PagedResult<TreasuryTransactionResponseDto>>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetTreasuryReport([FromQuery] TreasuryQueryParameters queryParams)
@@ -70,8 +69,25 @@ namespace API.Controllers
 
             return Ok(result);
         }
+
+        [HttpGet("export-excel")]
+        [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> ExportTreasuryToExcel([FromQuery] TreasuryQueryParameters queryParams)
+        {
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
+
+            var excelBytes = await _treasuryService.ExportTreasuryTransactionsToExcelAsync(queryParams);
+
+            string fileName = $"Treasury_Transactions_Report_{System.DateTime.Now:yyyyMMddHHmmss}.xlsx";
+
+            return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+        }
+
         [HttpPut("expense/{id}")]
-        [Authorize(Roles = "Admin,Manager,Reception")]
+        [Authorize(Roles = "Admin,Accountant,Reception")]
         [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]

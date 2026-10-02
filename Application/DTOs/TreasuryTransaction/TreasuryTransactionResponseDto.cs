@@ -15,6 +15,8 @@ namespace Application.DTOs.TreasuryTransaction
         public decimal Amount { get; set; }
         public string Description { get; set; } = string.Empty;
         public int? AppointmentId { get; set; }
+        public int? DoctorWalletTransactionId { get; set; }
+        public int? OfferOrderId { get; set; }
         public string? UserName { get; set; } 
         public DateTime CreatedAt { get; set; }
     }

@@ -1,6 +1,7 @@
 ﻿using Application.DTOs;
 using Application.DTOs.TreasuryTransaction;
 using Application.Interface;
+using ClosedXML.Excel;
 using Domain.Common;
 using Domain.Entities;
 using Domain.Enums;
@@ -47,12 +48,13 @@ namespace Infrastructure.Services
 
             return new ApiResponse<bool>(true, "تم خصم المصروف وتسجيل الحركة في الخزينة بنجاح", 200, true);
         }
-
         public async Task<ApiResponse<PagedResult<TreasuryTransactionResponseDto>>> GetTreasuryTransactionsReportAsync(TreasuryQueryParameters queryParams)
         {
             var query = _context.TreasuryTransactions
                 .Include(t => t.User)
                 .Include(t => t.Appointment)
+                .Include(t => t.DoctorWalletTransaction)
+                .Include(t => t.OfferOrder) 
                 .AsQueryable();
 
             if (queryParams.Type.HasValue)
@@ -117,6 +119,8 @@ namespace Infrastructure.Services
                     Amount = t.Amount,
                     Description = t.Description,
                     AppointmentId = t.AppointmentId,
+                    DoctorWalletTransactionId = t.DoctorWalletTransaction != null ? t.DoctorWalletTransaction.Id : (int?)null,
+                    OfferOrderId = t.OfferOrderId, 
                     UserName = t.User != null ? t.User.FullName : "غير متوفر",
                     CreatedAt = t.CreatedAt
                 })
@@ -133,6 +137,118 @@ namespace Infrastructure.Services
             return new ApiResponse<PagedResult<TreasuryTransactionResponseDto>>(pagedResult, "تم جلب تقرير حركات الخزينة بنجاح", 200, true);
         }
 
+        public async Task<byte[]> ExportTreasuryTransactionsToExcelAsync(TreasuryQueryParameters queryParams)
+        {
+            var query = _context.TreasuryTransactions
+                .Include(t => t.User)
+                .Include(t => t.Appointment)
+                .Include(t => t.DoctorWalletTransaction)
+                .AsQueryable();
+
+            if (queryParams.Type.HasValue)
+            {
+                query = query.Where(t => t.Type == queryParams.Type.Value);
+            }
+
+            TimeZoneInfo egyptTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
+            DateTime egyptNowTime = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, egyptTimeZone);
+            DateOnly egyptToday = DateOnly.FromDateTime(egyptNowTime);
+
+            DateOnly? filterFrom = queryParams.FromDate;
+            DateOnly? filterTo = queryParams.DateTo;
+
+            if (queryParams.Period.HasValue)
+            {
+                switch (queryParams.Period.Value)
+                {
+                    case TreasuryPeriod.Today:
+                        filterFrom = egyptToday;
+                        filterTo = egyptToday;
+                        break;
+                    case TreasuryPeriod.ThisMonth:
+                        filterFrom = new DateOnly(egyptToday.Year, egyptToday.Month, 1);
+                        filterTo = filterFrom.Value.AddMonths(1).AddDays(-1);
+                        break;
+                    case TreasuryPeriod.ThisYear:
+                        filterFrom = new DateOnly(egyptToday.Year, 1, 1);
+                        filterTo = new DateOnly(egyptToday.Year, 12, 31);
+                        break;
+                    case TreasuryPeriod.Custom:
+                        break;
+                }
+            }
+
+            if (filterFrom.HasValue)
+            {
+                query = query.Where(t => t.CreatedAt >= filterFrom.Value.ToDateTime(TimeOnly.MinValue));
+            }
+            if (filterTo.HasValue)
+            {
+                query = query.Where(t => t.CreatedAt <= filterTo.Value.ToDateTime(TimeOnly.MaxValue));
+            }
+
+            query = query.OrderByDescending(t => t.CreatedAt).ThenByDescending(t => t.Id);
+
+            var transactions = await query
+                .Select(t => new
+                {
+                    t.Id,
+                    TypeText = t.Type == TransactionType.Income ? "إيراد" : "مصروف",
+                    t.Amount,
+                    Description = t.Description ?? "",
+                    UserName = t.User != null ? t.User.FullName : "غير متوفر",
+                    CreatedAt = t.CreatedAt.ToString("yyyy-MM-dd hh:mm tt")
+                })
+                .ToListAsync();
+
+            using var workbook = new XLWorkbook();
+            var worksheet = workbook.Worksheets.Add("Treasury Transactions");
+
+            worksheet.RightToLeft = true;
+
+            worksheet.Cell(1, 1).Value = "م";
+            worksheet.Cell(1, 2).Value = "نوع الحركة";
+            worksheet.Cell(1, 3).Value = "المبلغ";
+            worksheet.Cell(1, 4).Value = "البيان / الوصف";
+            worksheet.Cell(1, 5).Value = "الموظف المسؤول";
+            worksheet.Cell(1, 6).Value = "تاريخ ووقت الحركة";
+
+            var headerRow = worksheet.Row(1);
+            headerRow.Style.Font.Bold = true;
+            headerRow.Style.Fill.BackgroundColor = XLColor.LightGray;
+
+            int rowIdx = 2;
+            foreach (var item in transactions)
+            {
+                worksheet.Cell(rowIdx, 1).Value = item.Id;
+                worksheet.Cell(rowIdx, 2).Value = item.TypeText;
+                worksheet.Cell(rowIdx, 3).Value = item.Amount;
+                worksheet.Cell(rowIdx, 4).Value = item.Description;
+                worksheet.Cell(rowIdx, 5).Value = item.UserName;
+                worksheet.Cell(rowIdx, 6).Value = item.CreatedAt;
+                rowIdx++;
+            }
+
+            if (rowIdx > 2)
+            {
+                var dataRange = worksheet.Range(1, 1, rowIdx - 1, 6);
+                dataRange.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                dataRange.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+            }
+
+            worksheet.Columns().AdjustToContents();
+            foreach (var col in worksheet.Columns())
+            {
+                if (col.Width < 18)
+                {
+                    col.Width = 20;
+                }
+            }
+
+            using var stream = new MemoryStream();
+            workbook.SaveAs(stream);
+            return stream.ToArray();
+        }
         public async Task<ApiResponse<TreasuryReportResponseDto>> GetTreasurySummaryAsync(TreasuryQueryParameters queryParams)
         {
             var query = _context.TreasuryTransactions.AsQueryable();

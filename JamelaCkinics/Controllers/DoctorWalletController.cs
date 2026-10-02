@@ -55,9 +55,21 @@ namespace API.Controllers
 
             return Ok(result);
         }
+        [HttpGet("transactions/{id}")]
+        [ProducesResponseType(typeof(ApiResponse<DoctorWalletTransactionDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> GetWalletTransactionById(int id)
+        {
+            var result = await _walletService.GetWalletTransactionByIdAsync(id);
 
+            if (!result.IsSuccess)
+                return StatusCode(result.StatusCode, result);
+
+            return Ok(result);
+        }
         [HttpPost("deposit")]
-        [Authorize(Roles = "Admin,Reception")] 
+        [Authorize(Roles = "Admin,Reception,Accountant")] 
         [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -79,7 +91,7 @@ namespace API.Controllers
         }
 
         [HttpPost("withdraw")]
-        [Authorize(Roles = "Admin,Reception")] 
+        [Authorize(Roles = "Admin,Reception,Accountant")] 
         [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -97,6 +109,21 @@ namespace API.Controllers
 
             if (!result.IsSuccess)
                 return BadRequest(result);
+
+            return Ok(result);
+        }
+        [HttpDelete("transactions/{id}")]
+        //[Authorize(Roles = "Admin,Reception")] // يمكنك تعديل الأدوار حسب رغبتك
+        [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> DeleteWalletTransaction(int id)
+        {
+            var result = await _walletService.DeleteWalletTransactionAsync(id);
+
+            if (!result.IsSuccess)
+                return StatusCode(result.StatusCode, result);
 
             return Ok(result);
         }

@@ -2,6 +2,7 @@
 using Application.DTOs.DoctorWalletTransaction;
 using Application.Interface;
 using Domain.Common;
+using Domain.Entities;
 using Domain.Enums;
 using Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,7 @@ using System.Threading.Tasks;
 
 namespace Infrastructure.Services
 {
-    public class DoctorWalletService: IDoctorWalletService
+    public class DoctorWalletService : IDoctorWalletService
     {
         private readonly ApplicationDbContext _context;
 
@@ -136,13 +137,11 @@ namespace Infrastructure.Services
                 reportTitle = $"ملخص محفظة الطبيب: {doctor.User?.FullName}";
             }
 
-            // الإجماليات الشاملة بغض النظر عن الفلتر
             var allTransactions = await allTransactionsQuery.ToListAsync();
             decimal totalDepositsAll = allTransactions.Where(t => t.Type == WalletTransactionType.Deposit).Sum(t => t.Amount);
             decimal totalWithdrawalsAll = allTransactions.Where(t => t.Type == WalletTransactionType.Withdrawal).Sum(t => t.Amount);
             decimal overallBalance = totalDepositsAll - totalWithdrawalsAll;
 
-            // حساب توقيت مصر وتطبيق الفترات على الملخص
             TimeZoneInfo egyptTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
             DateTime egyptNowTime = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, egyptTimeZone);
             DateOnly egyptToday = DateOnly.FromDateTime(egyptNowTime);
@@ -205,6 +204,36 @@ namespace Infrastructure.Services
             return new ApiResponse<DoctorWalletSummaryResultDto>(result, "تم جلب ملخص محفظة الطبيب للفترة المحددة بنجاح", 200, true);
         }
 
+        public async Task<ApiResponse<DoctorWalletTransactionDto>> GetWalletTransactionByIdAsync(int id)
+        {
+            var transaction = await _context.DoctorWalletTransactions
+                .Include(t => t.Doctor)
+                    .ThenInclude(d => d.User)
+                .Include(t => t.Appointment)
+                .Include(t => t.Employee)
+                    .ThenInclude(d => d.User)
+                .Include(t => t.TreasuryTransaction)
+                .FirstOrDefaultAsync(t => t.Id == id);
+
+            if (transaction == null)
+                return new ApiResponse<DoctorWalletTransactionDto>("حركة المحفظة غير موجودة", 404, false);
+
+            var transactionDto = new DoctorWalletTransactionDto
+            {
+                Id = transaction.Id,
+                DoctorId = transaction.DoctorId,
+                DoctorName = transaction.Doctor.User.FullName, 
+                Type = transaction.Type,
+                Amount = transaction.Amount,
+                AppointmentId = transaction.AppointmentId,
+                
+                EmployeeName = transaction.Employee?.User.FullName, 
+                Description = transaction.Description,
+                CreatedAt = transaction.CreatedAt,
+            };
+
+            return new ApiResponse<DoctorWalletTransactionDto>(transactionDto, "تم جلب تفاصيل حركة المحفظة بنجاح", 200, true);
+        }
         public async Task<ApiResponse<bool>> DepositToWalletAsync(DoctorDepositDto dto, string employeeUserId)
         {
             var employee = await _context.Employees.FirstOrDefaultAsync(e => e.UserId == employeeUserId);
@@ -221,36 +250,31 @@ namespace Infrastructure.Services
             if (dto.Amount <= 0)
                 return new ApiResponse<bool>(false, "مبلغ الإيداع يجب أن يكون أكبر من الصفر", 400, false);
 
-            var walletTransaction = new Domain.Entities.DoctorWalletTransaction
+            TimeZoneInfo egyptTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
+            DateTime egyptNowTime = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, egyptTimeZone);
+            var walletTransaction = new DoctorWalletTransaction
             {
                 DoctorId = dto.DoctorId,
                 EmployeeId = employee.UserId,
                 Type = WalletTransactionType.Deposit,
                 Amount = dto.Amount,
                 Description = string.IsNullOrEmpty(dto.Description) ? $"إيداع يدوي لمحفظة الطبيب: {doctor.User?.FullName}" : dto.Description,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = egyptNowTime
             };
 
             await _context.DoctorWalletTransactions.AddAsync(walletTransaction);
-
-            var treasuryTransaction = new Domain.Entities.TreasuryTransaction
-            {
-                Type = TransactionType.Expense,
-                Amount = dto.Amount,
-                Description = string.IsNullOrEmpty(dto.Description) ? $"صرف مبلغ لإيداع محفظة الطبيب: {doctor.User?.FullName}" : dto.Description,
-                UserId = employeeUserId, 
-                CreatedAt = DateTime.UtcNow
-            };
-
-            await _context.TreasuryTransactions.AddAsync(treasuryTransaction);
-
             await _context.SaveChangesAsync();
 
             return new ApiResponse<bool>(true, "تم إيداع المبلغ في محفظة الطبيب وتسجيل الحركة المالية بنجاح", 200, true);
         }
+
+
         public async Task<ApiResponse<bool>> WithdrawFromWalletAsync(DoctorWithdrawDto dto, string employeeUserId)
         {
-            var employee = await _context.Employees.FirstOrDefaultAsync(e => e.UserId == employeeUserId);
+            var employee = await _context.Employees
+                .Include(e => e.User)
+                .FirstOrDefaultAsync(e => e.UserId == employeeUserId);
+
             if (employee == null)
                 return new ApiResponse<bool>(false, "الموظف غير موجود أو ليس لديه صلاحية", 401, false);
 
@@ -275,20 +299,88 @@ namespace Infrastructure.Services
             if (currentBalance < dto.Amount)
                 return new ApiResponse<bool>(false, $"عذراً، رصيد الدكتور الحالي ({currentBalance:N2}) لا يفي بالمبلغ المطلوب سحبه ({dto.Amount:N2})", 400, false);
 
-            var walletTransaction = new Domain.Entities.DoctorWalletTransaction
+            TimeZoneInfo egyptTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
+            DateTime egyptNowTime = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, egyptTimeZone);
+
+            string baseDescription = string.IsNullOrEmpty(dto.Description)
+                ? $"سحب مستحقات مالية للطبيب: {doctor.User?.FullName}"
+                : dto.Description;
+
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
             {
-                DoctorId = dto.DoctorId,
-                EmployeeId = employee.UserId,
-                Type = WalletTransactionType.Withdrawal,
-                Amount = dto.Amount,
-                Description = string.IsNullOrEmpty(dto.Description) ? $"سحب مبلغ من محفظة الطبيب: {doctor.User?.FullName}" : dto.Description,
-                CreatedAt = DateTime.UtcNow
-            };
+                var treasuryTransaction = new TreasuryTransaction
+                {
+                    Type = TransactionType.Expense,
+                    Amount = dto.Amount,
+                    Description = $"{baseDescription} (دكتور: {doctor.User?.FullName} - بواسطة موظف: {employee.User?.FullName})",
+                    UserId = employeeUserId,
+                    CreatedAt = egyptNowTime
+                };
 
-            await _context.DoctorWalletTransactions.AddAsync(walletTransaction);
-            await _context.SaveChangesAsync();
+                await _context.TreasuryTransactions.AddAsync(treasuryTransaction);
+                await _context.SaveChangesAsync();
 
-            return new ApiResponse<bool>(true, "تم سحب المبلغ من محفظة الطبيب وتسجيل الحركة المالية بنجاح", 200, true);
+                string finalDescription = $"{baseDescription} (بواسطة الموظف: {employee.User?.FullName})";
+
+                var walletTransaction = new DoctorWalletTransaction
+                {
+                    DoctorId = dto.DoctorId,
+                    EmployeeId = employee.UserId,
+                    Type = WalletTransactionType.Withdrawal,
+                    Amount = dto.Amount,
+                    Description = finalDescription,
+                    TreasuryTransactionId = treasuryTransaction.Id,
+                    CreatedAt = egyptNowTime
+                };
+
+                await _context.DoctorWalletTransactions.AddAsync(walletTransaction);
+                await _context.SaveChangesAsync();
+
+                await transaction.CommitAsync();
+
+                return new ApiResponse<bool>(true, "تم سحب المبلغ من محفظة الطبيب وتسجيل الحركة المالية بنجاح", 200, true);
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+
+                return new ApiResponse<bool>(false, "حدثت مشكلة أثناء تنفيذ العملية المالية، تم التراجع عن التغييرات", 500, false);
+            }
         }
+        public async Task<ApiResponse<bool>> DeleteWalletTransactionAsync(int transactionId)
+        {
+            var walletTransaction = await _context.DoctorWalletTransactions
+                .Include(t => t.TreasuryTransaction)
+                .FirstOrDefaultAsync(t => t.Id == transactionId);
+
+            if (walletTransaction == null)
+                return new ApiResponse<bool>(false, "حركة المحفظة غير موجودة", 404, false);
+
+            if (walletTransaction.AppointmentId.HasValue)
+                return new ApiResponse<bool>(false, "لا يمكن حذف هذه الحركة لأنها مرتبطة بموعد طبي ولا يُسمح بتعديلها يدوياً", 400, false);
+
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                if (walletTransaction.TreasuryTransaction != null)
+                {
+                    _context.TreasuryTransactions.Remove(walletTransaction.TreasuryTransaction);
+                }
+
+                _context.DoctorWalletTransactions.Remove(walletTransaction);
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return new ApiResponse<bool>(true, "تم حذف الحركة بنجاح وتحديث الخزينة ومحفظة الطبيب", 200, true);
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                return new ApiResponse<bool>(false, "حدث خطأ أثناء محاولة حذف الحركة المالية", 500, false);
+            }
+        }
+
     }
 }

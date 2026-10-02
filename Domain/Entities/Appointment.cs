@@ -13,7 +13,7 @@ namespace Domain.Entities
 
         public required string PatientName { get; set; }
         public required string PatientPhoneNumber { get; set; }
-        public string PatientAddress { get; set; } = string.Empty; // عنوان المريض الجديد
+        public string PatientAddress { get; set; } = string.Empty; 
         public VisitType VisitType { get; set; } = VisitType.NewConsultation;
 
         public int DoctorScheduleId { get; set; }
@@ -41,5 +41,6 @@ namespace Domain.Entities
         public TreasuryTransaction? TreasuryTransaction { get; set; }
         public ICollection<AppointmentMaterial> AppointmentMaterials { get; set; } = new HashSet<AppointmentMaterial>();
         public DoctorWalletTransaction? DoctorWalletTransaction { get; set; }
+        public SpecialOfferBooking? SpecialOfferBooking { get; set; }
     }
 }
