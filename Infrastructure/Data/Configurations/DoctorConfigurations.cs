@@ -18,20 +18,15 @@ namespace Infrastructure.Data.Configurations
             builder.Property(d => d.UserId)
                 .IsRequired();
 
-            builder.Property(d => d.DoctorPercentage)
-                .HasColumnType("decimal(5,2)");
-
-            builder.Property(d => d.CenterPercentage)
-                .HasColumnType("decimal(5,2)");
-            
+          
             builder.HasOne(d => d.User)
-                    .WithOne(u => u.Doctor)
-                    .HasForeignKey<Doctor>(d => d.UserId)
-                    .OnDelete(DeleteBehavior.Cascade); 
+                .WithOne(u => u.Doctor)
+                .HasForeignKey<Doctor>(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
 
-            builder.HasOne(d => d.Clinic)
-                .WithMany(c => c.Doctors)
-                .HasForeignKey(d => d.ClinicId)
+            builder.HasMany(d => d.DoctorClinics)
+                .WithOne(dc => dc.Doctor)
+                .HasForeignKey(dc => dc.DoctorId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             builder.HasMany(d => d.WalletTransactions)
@@ -39,9 +34,9 @@ namespace Infrastructure.Data.Configurations
                 .HasForeignKey(t => t.DoctorId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            builder.Property(e => e.IsActive)
-                    .IsRequired()
-                    .HasDefaultValue(true);
+            builder.Property(d => d.IsActive)
+                .IsRequired()
+                .HasDefaultValue(true);
         }
     }
 }

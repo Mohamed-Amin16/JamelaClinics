@@ -39,9 +39,11 @@ namespace Infrastructure.Services
 
             return new ApiResponse<ClinicResponseDto>(responseDto, "Clinic created successfully.", 200, true);
         }
+
         public async Task<ApiResponse<IEnumerable<ClinicResponseDto>>> GetAllClinicsAsync()
         {
             var clinics = await _context.Clinics
+                .AsNoTracking()
                 .Select(clinic => new ClinicResponseDto
                 {
                     Id = clinic.Id,
@@ -54,22 +56,23 @@ namespace Infrastructure.Services
 
         public async Task<ApiResponse<ClinicResponseDto>> GetClinicByIdAsync(int id)
         {
-            var clinic = await _context.Clinics.FindAsync(id);
+            var clinicDto = await _context.Clinics
+                .AsNoTracking() 
+                .Where(c => c.Id == id)
+                .Select(c => new ClinicResponseDto
+                {
+                    Id = c.Id,
+                    Name = c.Name,
+                })
+                .FirstOrDefaultAsync();
 
-            if (clinic == null)
+            if (clinicDto == null)
             {
                 return new ApiResponse<ClinicResponseDto>("Clinic not found.", 404, false);
             }
 
-            var responseDto = new ClinicResponseDto
-            {
-                Id = clinic.Id,
-                Name = clinic.Name,
-            };
-
-            return new ApiResponse<ClinicResponseDto>(responseDto, "Clinic retrieved successfully.", 200, true);
+            return new ApiResponse<ClinicResponseDto>(clinicDto, "Clinic retrieved successfully.", 200, true);
         }
-
         public async Task<ApiResponse<ClinicResponseDto>> UpdateClinicAsync(int id, UpdateClinicDto updateClinicDto)
         {
             var clinic = await _context.Clinics.FindAsync(id);
@@ -95,7 +98,7 @@ namespace Infrastructure.Services
         public async Task<ApiResponse<bool>> DeleteClinicAsync(int id)
         {
             var clinic = await _context.Clinics
-                .Include(c => c.Doctors)
+                .Include(c => c.DoctorClinics) 
                 .FirstOrDefaultAsync(c => c.Id == id);
 
             if (clinic == null)
@@ -103,7 +106,7 @@ namespace Infrastructure.Services
                 return new ApiResponse<bool>("Clinic not found.", 404, false);
             }
 
-            if (clinic.Doctors != null && clinic.Doctors.Any())
+            if (clinic.DoctorClinics != null && clinic.DoctorClinics.Any())
             {
                 return new ApiResponse<bool>("Cannot delete this clinic because it is associated with doctors.", 400, false);
             }

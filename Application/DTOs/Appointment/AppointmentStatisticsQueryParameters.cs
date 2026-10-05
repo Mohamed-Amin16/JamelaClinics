@@ -13,6 +13,7 @@ namespace Application.DTOs.Appointment
         public DateOnly? FromDate { get; set; }
         public DateOnly? ToDate { get; set; }
         public string? DoctorId { get; set; }
+        public int? ClinicId { get; set; }
         public string? EmployeeId { get; set; }
         public AppointmentStatus? Status { get; set; }
     }

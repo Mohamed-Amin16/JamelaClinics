@@ -30,6 +30,7 @@ namespace Infrastructure.Data
         public DbSet<Material> Materials { get; set; }
         public DbSet<Company> Companies { get; set; }
         public DbSet<OfferOrder> OfferOrders { get; set; }
+        public DbSet<DoctorClinic> DoctorClinics { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {

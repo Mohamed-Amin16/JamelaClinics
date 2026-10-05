@@ -12,10 +12,9 @@ namespace Application.Interface
     {
         Task<ApiResponse<IEnumerable<DoctorScheduleResponseDto>>> GetDoctorSchedulesAsync(string doctorId, bool? isActive = null, bool onlyFuture = true);
         Task<ApiResponse<DoctorScheduleResponseDto>> GetScheduleByIdAsync(int scheduleId);
-        Task<ApiResponse<IEnumerable<DoctorScheduleResponseDto>>> GetDoctorSchedulesByMonthAsync(string doctorId, int month);
         Task<ApiResponse<bool>> CreateScheduleAsync(CreateDoctorScheduleDto model);
         Task<ApiResponse<bool>> ToggleScheduleStatusAsync(int scheduleId);
-        Task<ApiResponse<bool>> UpdateScheduleAsync(UpdateDoctorScheduleDto model);
+        Task<ApiResponse<bool>> UpdateScheduleDateAsync(UpdateDoctorScheduleDto model);
         Task<ApiResponse<bool>> DeleteScheduleAsync(int scheduleId);
 
 

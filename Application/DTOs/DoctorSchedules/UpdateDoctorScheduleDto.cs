@@ -15,7 +15,6 @@ namespace Application.DTOs.DoctorSchedules
         [Required]
         public DateOnly Date { get; set; }
 
-        public required string DoctorId { get; set; }
 
     }
 }

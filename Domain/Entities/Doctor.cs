@@ -11,11 +11,7 @@ namespace Domain.Entities
         public required string UserId { get; set; } 
         public required User User { get; set; }
         public bool IsActive { get; set; } = true;
-        public int ClinicId { get; set; }
-        public required Clinic Clinic { get; set; }
-
-        public decimal DoctorPercentage { get; set; }    
-        public decimal CenterPercentage { get; set; }
+        public ICollection<DoctorClinic> DoctorClinics { get; set; } = new List<DoctorClinic>();
         public  ICollection<DoctorWalletTransaction> WalletTransactions { get; set; } = new List<DoctorWalletTransaction>();
         public ICollection<DoctorSchedule> Schedules { get; set; } = new List<DoctorSchedule>();
         public ICollection<Appointment> Appointments { get; set; } = new List<Appointment>();

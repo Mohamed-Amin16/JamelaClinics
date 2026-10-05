@@ -8,6 +8,7 @@ namespace Application.DTOs.Appointment
         public string PatientName { get; set; } = string.Empty;
         public string PatientPhoneNumber { get; set; } = string.Empty;
         public string PatientAddress { get; set; } = string.Empty;
+        public string ClinicName { get; set; } = string.Empty;
         public VisitType VisitType { get; set; }
         public int QueueNumber { get; set; }
         public DateOnly AppointmentDate { get; set; }

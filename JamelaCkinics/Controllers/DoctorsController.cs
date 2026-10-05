@@ -19,9 +19,9 @@ namespace API.Controllers
 
         [HttpGet("all")]
         [ProducesResponseType(typeof(ApiResponse<IEnumerable<DoctorResponseDto>>), StatusCodes.Status200OK)]
-        public async Task<IActionResult> GetAllDoctors([FromQuery] bool? isActive)
+        public async Task<IActionResult> GetAllDoctors([FromQuery] bool? isActive, [FromQuery] int? clinicId)
         {
-            var result = await _doctorService.GetAllDoctorsAsync(isActive);
+            var result = await _doctorService.GetAllDoctorsAsync(isActive, clinicId);
             return Ok(result);
         }
 
@@ -42,7 +42,7 @@ namespace API.Controllers
         [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> UpdateDoctor( UpdateDoctorDto dto)
+        public async Task<IActionResult> UpdateDoctor([FromBody] UpdateDoctorDto dto)
         {
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);

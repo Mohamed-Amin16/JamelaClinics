@@ -19,11 +19,10 @@ namespace Infrastructure.Data.Configurations
                 .IsRequired()
                 .HasMaxLength(100);
 
-
-            builder.HasMany(c => c.Doctors)
-                .WithOne(d => d.Clinic)
-                .HasForeignKey(d => d.ClinicId)
-                .OnDelete(DeleteBehavior.Restrict); 
+            builder.HasMany(c => c.DoctorClinics)
+                .WithOne(dc => dc.Clinic)
+                .HasForeignKey(dc => dc.ClinicId)
+                .OnDelete(DeleteBehavior.Restrict);
         }
     }
 }

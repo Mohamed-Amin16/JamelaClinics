@@ -202,6 +202,8 @@ namespace Infrastructure.Services
                     return new ApiResponse<bool>("هذا العرض تم استخدامه مسبقاً وتم تحويله لموعد من قبل.", 400, false);
 
                 var schedule = await _context.DoctorSchedules
+                    .Include(s => s.DoctorClinic)
+                    .Include(s => s.Doctor)
                     .FirstOrDefaultAsync(s => s.Id == dto.DoctorScheduleId);
 
                 if (schedule == null)
@@ -210,28 +212,29 @@ namespace Infrastructure.Services
                 if (schedule.DoctorId != dto.DoctorId)
                     return new ApiResponse<bool>("الدكتور المحدد غير مطابق لجدول الموعد المرسل.", 400, false);
 
-                var doctor = await _context.Doctors.FirstOrDefaultAsync(d => d.UserId == dto.DoctorId);
-                if (doctor == null)
-                    return new ApiResponse<bool>("الدكتور غير موجود.", 404, false);
+                if (!schedule.IsActive || !schedule.Doctor.IsActive || !schedule.DoctorClinic.IsActive)
+                    return new ApiResponse<bool>("عذراً، الطبيب أو جدول الموعد أو عيادة الطبيب غير مفعلة حالياً", 400, false);
 
                 decimal consultationFee = booking.SpecialOffer.OfferPrice;
                 decimal discountAmount = 0m;
-                decimal netAmount = consultationFee;
+                decimal totalMaterialsCost = 0m;
 
-                // حساب النسب والأرباح (بافتراض إن النسب مئوية وموجودة في بيانات الدكتور أو الجدول)
-                // مثلاً: DoctorPercentage و CenterPercentage (ممكن تجيبهم من الـ Doctor أو الـ Schedule حسب السيستم عندك)
-                decimal docPercentage = doctor.DoctorPercentage; 
-                decimal centerPercentage =doctor.CenterPercentage ;
+                decimal baseNet = consultationFee - totalMaterialsCost;
 
-                decimal docEarnings = (netAmount * docPercentage) / 100m;
-                decimal centerEarnings = netAmount - docEarnings;
+                decimal docPercentage = schedule.DoctorClinic.DoctorPercentage;
+                decimal centerPercentage = schedule.DoctorClinic.CenterPercentage;
+
+                decimal centerEarnings = baseNet * (centerPercentage / 100m);
+
+                decimal baseDoctorEarnings = baseNet * (docPercentage / 100m);
+                decimal docEarnings = baseDoctorEarnings - discountAmount;
+
+                decimal netAmount = baseNet - discountAmount;
 
                 int lastQueueNumber = await _context.Appointments
                     .Where(a => a.DoctorId == dto.DoctorId && a.AppointmentDate == schedule.Date)
                     .MaxAsync(a => (int?)a.QueueNumber) ?? 0;
                 int nextQueueNumber = lastQueueNumber + 1;
-
-
 
                 var cairoTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
                 var cairoTime = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, cairoTimeZone);
@@ -245,6 +248,7 @@ namespace Infrastructure.Services
 
                     DoctorId = dto.DoctorId,
                     DoctorScheduleId = dto.DoctorScheduleId,
+                    DoctorClinicId = schedule.DoctorClinicId, 
                     AppointmentDate = schedule.Date,
                     VisitType = dto.VisitType,
 
@@ -257,7 +261,7 @@ namespace Infrastructure.Services
                     CenterPercentage = centerPercentage,
                     DoctorEarnings = docEarnings,
                     CenterEarnings = centerEarnings,
-                    TotalMaterialsCost = 0m,
+                    TotalMaterialsCost = totalMaterialsCost,
 
                     Status = AppointmentStatus.InProgress,
                     CreatedAt = cairoTime,

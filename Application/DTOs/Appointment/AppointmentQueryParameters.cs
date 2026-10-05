@@ -16,5 +16,6 @@ namespace Application.DTOs.Appointment
         public string? DoctorId { get; set; }
         public string? EmployeeId { get; set; }
         public int? DoctorScheduleId { get; set; }
+        public int? ClinicId { get; set; }
     }
 }

@@ -52,24 +52,6 @@ namespace API.Controllers
             return Ok(result);
         }
 
-        [HttpGet("doctor/{doctorId}/month/{month}")]
-        [ProducesResponseType(typeof(ApiResponse<IEnumerable<DoctorScheduleResponseDto>>), StatusCodes.Status200OK)]
-        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> GetDoctorSchedulesByMonth(string doctorId, int month)
-        {
-            var result = await _scheduleService.GetDoctorSchedulesByMonthAsync(doctorId, month);
-
-            if (!result.IsSuccess)
-            {
-                if (result.StatusCode == 404)
-                    return NotFound(result);
-
-                return BadRequest(result);
-            }
-
-            return Ok(result);
-        }
         [HttpPost("create")]
         [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
@@ -101,7 +83,7 @@ namespace API.Controllers
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
-            var result = await _scheduleService.UpdateScheduleAsync(dto);
+            var result = await _scheduleService.UpdateScheduleDateAsync(dto);
 
             if (!result.IsSuccess)
             {

@@ -27,6 +27,10 @@ namespace Domain.Entities
         public DateTime CreatedAt { get; set; } = DateTime.Now;
         public required string DoctorId { get; set; }
         public Doctor Doctor { get; set; }
+
+        public int DoctorClinicId { get; set; }
+        public DoctorClinic DoctorClinic { get; set; } = null!;
+
         public AppointmentStatus Status { get; set; } 
         public int QueueNumber { get; set; }
         public decimal ConsultationFee { get; set; }

@@ -10,7 +10,7 @@ namespace Application.Interface
 {
     public interface IDoctorService
     {
-        Task<ApiResponse<IEnumerable<DoctorResponseDto>>> GetAllDoctorsAsync(bool? isActive = null);
+        Task<ApiResponse<IEnumerable<DoctorResponseDto>>> GetAllDoctorsAsync(bool? isActive = null, int? clinicId = null);
         Task<ApiResponse<DoctorResponseDto>> GetDoctorByIdAsync(string id);
         Task<ApiResponse<bool>> UpdateDoctorAsync(UpdateDoctorDto model);
         Task<ApiResponse<bool>> DeleteOrDeactivateDoctorByUserIdAsync(string userId);

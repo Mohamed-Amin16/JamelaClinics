@@ -68,7 +68,8 @@ namespace JamelaCkinics
                 {
                     policy.WithOrigins(
                         "http://localhost:4200",
-                        "https://jamelaclinics.vercel.app"
+                        "https://jamelaclinics.vercel.app",
+                        "https://jamela-clinic-v2.vercel.app"
                         )
                           .AllowAnyHeader()
                           .AllowAnyMethod()
@@ -124,22 +125,31 @@ namespace JamelaCkinics
             });
 
 
-
-            builder.Services.AddScoped<IAuthService, AuthService>();
             builder.Services.AddScoped<IClinicServices, ClinicServices>();
-            builder.Services.AddScoped<IEmployeeService, EmployeeService>();
-            builder.Services.AddScoped<IDocumentService, DocumentService>();
+            builder.Services.AddScoped<IDoctorClinicService, DoctorClinicService>();
             builder.Services.AddScoped<IDoctorService, DoctorService>();
             builder.Services.AddScoped<IDoctorScheduleService, DoctorScheduleService>();
             builder.Services.AddScoped<IAppointmentService, AppointmentService>();
+            builder.Services.AddScoped<IAuthService, AuthService>();
+            builder.Services.AddScoped<IMaterialService, MaterialService>();
+            builder.Services.AddScoped<IEmployeeService, EmployeeService>();
+
+
+
+
+
+            builder.Services.AddScoped<IAppointmentMaterialService, AppointmentMaterialService>();
+
+
+
             builder.Services.AddScoped<ITreasuryService, TreasuryService>();
             builder.Services.AddScoped<IDoctorWalletService, DoctorWalletService>();
-            builder.Services.AddScoped<IMaterialService, MaterialService>();
-            builder.Services.AddScoped<IAppointmentMaterialService, AppointmentMaterialService>();
             builder.Services.AddScoped<ISpecialOfferService, SpecialOfferService>();
             builder.Services.AddScoped<ISpecialOfferBookingService, SpecialOfferBookingService>(); 
+
             builder.Services.AddScoped<ICompanyService, CompanyService>();
             builder.Services.AddScoped<IOfferOrderService, OfferOrderService>();
+
             //=========Swagger Configuration=========
             builder.Services.AddSwaggerGen(); 
             var app = builder.Build();

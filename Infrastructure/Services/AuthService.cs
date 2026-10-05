@@ -246,63 +246,68 @@ namespace Infrastructure.Services
                 return new ApiResponse<DoctorRegisterResponseDto>("اسم المستخدم مستخدم بالفعل!", 400, false);
             }
 
-            var clinic = await _context.Clinics.FindAsync(model.ClinicId);
-            if (clinic == null)
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
             {
-                return new ApiResponse<DoctorRegisterResponseDto>("العيادة المحددة غير موجودة!", 404, false);
+                var generatedEmail = $"doc_{Guid.NewGuid().ToString().Substring(0, 8)}@clinic.local";
+
+                var user = new User
+                {
+                    UserName = model.Username,
+                    Email = generatedEmail,
+                    NormalizedEmail = generatedEmail.ToUpper(),
+                    FullName = model.FullName,
+                    EmailConfirmed = true
+                };
+
+                var result = await _userManager.CreateAsync(user, model.Password);
+                if (!result.Succeeded)
+                {
+                    var errors = string.Join(", ", result.Errors.Select(e => e.Description));
+                    return new ApiResponse<DoctorRegisterResponseDto>(errors, 400, false);
+                }
+
+                string roleName = "Doctor";
+                if (!await _roleManager.RoleExistsAsync(roleName))
+                {
+                    await _roleManager.CreateAsync(new IdentityRole(roleName));
+                }
+
+                await _userManager.AddToRoleAsync(user, roleName);
+
+                var doctor = new Doctor
+                {
+                    UserId = user.Id,
+                    User = user,
+                    IsActive = true
+                };
+
+                await _context.Doctors.AddAsync(doctor);
+                await _context.SaveChangesAsync();
+
+                await transaction.CommitAsync();
+
+                var responseData = new DoctorRegisterResponseDto
+                {
+                    DoctorId=user.Id,
+                    Username = user.UserName!,
+                    FullName = user.FullName
+                };
+
+                return new ApiResponse<DoctorRegisterResponseDto>(responseData, "تم تسجيل الطبيب بنجاح!", 200, true);
             }
-
-            var generatedEmail = $"doc_{Guid.NewGuid().ToString().Substring(0, 8)}@clinic.local";
-
-            var user = new User
+            catch (Exception ex)
             {
-                UserName = model.Username,
-                Email = generatedEmail,
-                NormalizedEmail = generatedEmail.ToUpper(),
-                FullName = model.FullName,
-                EmailConfirmed = true
-            };
-
-            var result = await _userManager.CreateAsync(user, model.Password);
-            if (!result.Succeeded)
-            {
-                var errors = string.Join(", ", result.Errors.Select(e => e.Description));
-                return new ApiResponse<DoctorRegisterResponseDto>(errors, 400, false);
+                await transaction.RollbackAsync();
+                var errorMessage = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+                return new ApiResponse<DoctorRegisterResponseDto>($"حدث خطأ غير متوقع أثناء تسجيل الطبيب: {errorMessage}", 500, false);
             }
-
-            string roleName = "Doctor";
-            if (!await _roleManager.RoleExistsAsync(roleName))
-            {
-                await _roleManager.CreateAsync(new IdentityRole(roleName));
-            }
-
-            await _userManager.AddToRoleAsync(user, roleName);
-
-            var doctor = new Doctor
-            {
-                UserId = user.Id,
-                User = user,
-                ClinicId = model.ClinicId,
-                Clinic = clinic,
-                IsActive = true,
-                DoctorPercentage = 0, 
-                CenterPercentage = 0  
-            };
-
-            await _context.Doctors.AddAsync(doctor);
-            await _context.SaveChangesAsync();
-
-            var responseData = new DoctorRegisterResponseDto
-            {
-                ClinicId = clinic.Id,
-                ClinicName = clinic.Name,
-                Username = user.UserName!,
-                FullName = user.FullName
-            };
-
-            return new ApiResponse<DoctorRegisterResponseDto>(responseData, "تم تسجيل الطبيب بنجاح!", 200, true);
         }
-
+      
+        
+        
+        
+        
         private async Task LogLoginAttemptAsync(User? user, string usernameInput, string deviceInfo,  bool isSuccessful, string? failureReason)
         {
             string username = user?.UserName ?? usernameInput; 

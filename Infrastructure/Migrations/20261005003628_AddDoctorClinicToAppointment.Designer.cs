@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Infrastructure.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260926112717_AddDoctorWalletTransaction")]
-    partial class AddDoctorWalletTransaction
+    [Migration("20261005003628_AddDoctorClinicToAppointment")]
+    partial class AddDoctorClinicToAppointment
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -54,6 +54,9 @@ namespace Infrastructure.Migrations
                     b.Property<decimal>("DiscountAmount")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<int>("DoctorClinicId")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("DoctorEarnings")
                         .HasColumnType("decimal(18,2)");
 
@@ -70,6 +73,9 @@ namespace Infrastructure.Migrations
                     b.Property<string>("EmployeeId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
+
+                    b.Property<decimal>("NetAppointmentAmount")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("PatientAddress")
                         .IsRequired()
@@ -91,12 +97,17 @@ namespace Infrastructure.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
+                    b.Property<decimal>("TotalMaterialsCost")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int>("VisitType")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
 
                     b.HasIndex("CancelledByEmployeeId");
+
+                    b.HasIndex("DoctorClinicId");
 
                     b.HasIndex("DoctorId");
 
@@ -105,6 +116,38 @@ namespace Infrastructure.Migrations
                     b.HasIndex("EmployeeId");
 
                     b.ToTable("Appointments");
+                });
+
+            modelBuilder.Entity("Domain.Entities.AppointmentMaterial", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AppointmentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MaterialId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Quantity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<decimal>("UnitPriceAtUsage")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MaterialId");
+
+                    b.HasIndex("AppointmentId", "MaterialId")
+                        .IsUnique();
+
+                    b.ToTable("AppointmentMaterials");
                 });
 
             modelBuilder.Entity("Domain.Entities.Clinic", b =>
@@ -125,19 +168,33 @@ namespace Infrastructure.Migrations
                     b.ToTable("Clinics");
                 });
 
+            modelBuilder.Entity("Domain.Entities.Company", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Companies");
+                });
+
             modelBuilder.Entity("Domain.Entities.Doctor", b =>
                 {
                     b.Property<string>("UserId")
                         .HasColumnType("nvarchar(450)");
-
-                    b.Property<decimal>("CenterPercentage")
-                        .HasColumnType("decimal(5,2)");
-
-                    b.Property<int>("ClinicId")
-                        .HasColumnType("int");
-
-                    b.Property<decimal>("DoctorPercentage")
-                        .HasColumnType("decimal(5,2)");
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
@@ -146,9 +203,41 @@ namespace Infrastructure.Migrations
 
                     b.HasKey("UserId");
 
+                    b.ToTable("Doctors");
+                });
+
+            modelBuilder.Entity("Domain.Entities.DoctorClinic", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("CenterPercentage")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("ClinicId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DoctorId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<decimal>("DoctorPercentage")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
                     b.HasIndex("ClinicId");
 
-                    b.ToTable("Doctors");
+                    b.HasIndex("DoctorId", "ClinicId")
+                        .IsUnique();
+
+                    b.ToTable("DoctorClinics");
                 });
 
             modelBuilder.Entity("Domain.Entities.DoctorSchedule", b =>
@@ -167,6 +256,9 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<int>("DoctorClinicId")
+                        .HasColumnType("int");
+
                     b.Property<string>("DoctorId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
@@ -177,6 +269,8 @@ namespace Infrastructure.Migrations
                         .HasDefaultValue(true);
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DoctorClinicId");
 
                     b.HasIndex("DoctorId");
 
@@ -212,6 +306,9 @@ namespace Infrastructure.Migrations
                     b.Property<string>("EmployeeId")
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<int?>("TreasuryTransactionId")
+                        .HasColumnType("int");
+
                     b.Property<int>("Type")
                         .HasColumnType("int");
 
@@ -225,7 +322,11 @@ namespace Infrastructure.Migrations
 
                     b.HasIndex("EmployeeId");
 
-                    b.ToTable("DoctorWalletTransaction");
+                    b.HasIndex("TreasuryTransactionId")
+                        .IsUnique()
+                        .HasFilter("[TreasuryTransactionId] IS NOT NULL");
+
+                    b.ToTable("DoctorWalletTransactions");
                 });
 
             modelBuilder.Entity("Domain.Entities.Employee", b =>
@@ -241,6 +342,168 @@ namespace Infrastructure.Migrations
                     b.HasKey("UserId");
 
                     b.ToTable("Employees");
+                });
+
+            modelBuilder.Entity("Domain.Entities.Material", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Materials");
+                });
+
+            modelBuilder.Entity("Domain.Entities.OfferOrder", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETDATE()");
+
+                    b.Property<string>("EmployeeId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<decimal>("PaidAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("RemainingAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.ToTable("OfferOrders");
+                });
+
+            modelBuilder.Entity("Domain.Entities.SpecialOffer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("EndDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("OfferPrice")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SpecialOffers");
+                });
+
+            modelBuilder.Entity("Domain.Entities.SpecialOfferBooking", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AppointmentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EmployeeId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<bool>("IsRedeemed")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("PaidAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("PatientAddress")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("PatientName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("PatientPhoneNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("SpecialOfferId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId")
+                        .IsUnique()
+                        .HasFilter("[AppointmentId] IS NOT NULL");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.HasIndex("SpecialOfferId");
+
+                    b.ToTable("SpecialOfferBookings");
                 });
 
             modelBuilder.Entity("Domain.Entities.TreasuryTransaction", b =>
@@ -265,6 +528,9 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<int?>("OfferOrderId")
+                        .HasColumnType("int");
+
                     b.Property<int>("Type")
                         .HasColumnType("int");
 
@@ -276,6 +542,8 @@ namespace Infrastructure.Migrations
                     b.HasIndex("AppointmentId")
                         .IsUnique()
                         .HasFilter("[AppointmentId] IS NOT NULL");
+
+                    b.HasIndex("OfferOrderId");
 
                     b.HasIndex("UserId");
 
@@ -533,6 +801,12 @@ namespace Infrastructure.Migrations
                         .HasForeignKey("CancelledByEmployeeId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Domain.Entities.DoctorClinic", "DoctorClinic")
+                        .WithMany("Appointments")
+                        .HasForeignKey("DoctorClinicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Domain.Entities.Doctor", "Doctor")
                         .WithMany("Appointments")
                         .HasForeignKey("DoctorId")
@@ -555,32 +829,70 @@ namespace Infrastructure.Migrations
 
                     b.Navigation("Doctor");
 
+                    b.Navigation("DoctorClinic");
+
                     b.Navigation("DoctorSchedule");
 
                     b.Navigation("Employee");
                 });
 
-            modelBuilder.Entity("Domain.Entities.Doctor", b =>
+            modelBuilder.Entity("Domain.Entities.AppointmentMaterial", b =>
                 {
-                    b.HasOne("Domain.Entities.Clinic", "Clinic")
-                        .WithMany("Doctors")
-                        .HasForeignKey("ClinicId")
+                    b.HasOne("Domain.Entities.Appointment", "Appointment")
+                        .WithMany("AppointmentMaterials")
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.Material", "Material")
+                        .WithMany("AppointmentMaterials")
+                        .HasForeignKey("MaterialId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.Navigation("Appointment");
+
+                    b.Navigation("Material");
+                });
+
+            modelBuilder.Entity("Domain.Entities.Doctor", b =>
+                {
                     b.HasOne("Domain.Entities.User", "User")
                         .WithOne("Doctor")
                         .HasForeignKey("Domain.Entities.Doctor", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Domain.Entities.DoctorClinic", b =>
+                {
+                    b.HasOne("Domain.Entities.Clinic", "Clinic")
+                        .WithMany("DoctorClinics")
+                        .HasForeignKey("ClinicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.Doctor", "Doctor")
+                        .WithMany("DoctorClinics")
+                        .HasForeignKey("DoctorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Clinic");
 
-                    b.Navigation("User");
+                    b.Navigation("Doctor");
                 });
 
             modelBuilder.Entity("Domain.Entities.DoctorSchedule", b =>
                 {
+                    b.HasOne("Domain.Entities.DoctorClinic", "DoctorClinic")
+                        .WithMany("Schedules")
+                        .HasForeignKey("DoctorClinicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Domain.Entities.Doctor", "Doctor")
                         .WithMany("Schedules")
                         .HasForeignKey("DoctorId")
@@ -588,6 +900,8 @@ namespace Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Doctor");
+
+                    b.Navigation("DoctorClinic");
                 });
 
             modelBuilder.Entity("Domain.Entities.DoctorWalletTransaction", b =>
@@ -608,11 +922,18 @@ namespace Infrastructure.Migrations
                         .HasForeignKey("EmployeeId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Domain.Entities.TreasuryTransaction", "TreasuryTransaction")
+                        .WithOne("DoctorWalletTransaction")
+                        .HasForeignKey("Domain.Entities.DoctorWalletTransaction", "TreasuryTransactionId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.Navigation("Appointment");
 
                     b.Navigation("Doctor");
 
                     b.Navigation("Employee");
+
+                    b.Navigation("TreasuryTransaction");
                 });
 
             modelBuilder.Entity("Domain.Entities.Employee", b =>
@@ -626,11 +947,61 @@ namespace Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Domain.Entities.OfferOrder", b =>
+                {
+                    b.HasOne("Domain.Entities.Company", "Company")
+                        .WithMany("OfferOrders")
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.Employee", "Employee")
+                        .WithMany("OfferOrders")
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+
+                    b.Navigation("Employee");
+                });
+
+            modelBuilder.Entity("Domain.Entities.SpecialOfferBooking", b =>
+                {
+                    b.HasOne("Domain.Entities.Appointment", "Appointment")
+                        .WithOne("SpecialOfferBooking")
+                        .HasForeignKey("Domain.Entities.SpecialOfferBooking", "AppointmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Domain.Entities.Employee", "Employee")
+                        .WithMany("SpecialOfferBookings")
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.SpecialOffer", "SpecialOffer")
+                        .WithMany("Bookings")
+                        .HasForeignKey("SpecialOfferId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Appointment");
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("SpecialOffer");
+                });
+
             modelBuilder.Entity("Domain.Entities.TreasuryTransaction", b =>
                 {
                     b.HasOne("Domain.Entities.Appointment", "Appointment")
                         .WithOne("TreasuryTransaction")
                         .HasForeignKey("Domain.Entities.TreasuryTransaction", "AppointmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Domain.Entities.OfferOrder", "OfferOrder")
+                        .WithMany("TreasuryTransactions")
+                        .HasForeignKey("OfferOrderId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Domain.Entities.User", "User")
@@ -639,6 +1010,8 @@ namespace Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Appointment");
+
+                    b.Navigation("OfferOrder");
 
                     b.Navigation("User");
                 });
@@ -706,23 +1079,41 @@ namespace Infrastructure.Migrations
 
             modelBuilder.Entity("Domain.Entities.Appointment", b =>
                 {
+                    b.Navigation("AppointmentMaterials");
+
                     b.Navigation("DoctorWalletTransaction");
+
+                    b.Navigation("SpecialOfferBooking");
 
                     b.Navigation("TreasuryTransaction");
                 });
 
             modelBuilder.Entity("Domain.Entities.Clinic", b =>
                 {
-                    b.Navigation("Doctors");
+                    b.Navigation("DoctorClinics");
+                });
+
+            modelBuilder.Entity("Domain.Entities.Company", b =>
+                {
+                    b.Navigation("OfferOrders");
                 });
 
             modelBuilder.Entity("Domain.Entities.Doctor", b =>
                 {
                     b.Navigation("Appointments");
 
+                    b.Navigation("DoctorClinics");
+
                     b.Navigation("Schedules");
 
                     b.Navigation("WalletTransactions");
+                });
+
+            modelBuilder.Entity("Domain.Entities.DoctorClinic", b =>
+                {
+                    b.Navigation("Appointments");
+
+                    b.Navigation("Schedules");
                 });
 
             modelBuilder.Entity("Domain.Entities.DoctorSchedule", b =>
@@ -736,7 +1127,31 @@ namespace Infrastructure.Migrations
 
                     b.Navigation("CreatedAppointments");
 
+                    b.Navigation("OfferOrders");
+
+                    b.Navigation("SpecialOfferBookings");
+
                     b.Navigation("WalletTransactions");
+                });
+
+            modelBuilder.Entity("Domain.Entities.Material", b =>
+                {
+                    b.Navigation("AppointmentMaterials");
+                });
+
+            modelBuilder.Entity("Domain.Entities.OfferOrder", b =>
+                {
+                    b.Navigation("TreasuryTransactions");
+                });
+
+            modelBuilder.Entity("Domain.Entities.SpecialOffer", b =>
+                {
+                    b.Navigation("Bookings");
+                });
+
+            modelBuilder.Entity("Domain.Entities.TreasuryTransaction", b =>
+                {
+                    b.Navigation("DoctorWalletTransaction");
                 });
 
             modelBuilder.Entity("Domain.Entities.User", b =>

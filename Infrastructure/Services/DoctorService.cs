@@ -16,22 +16,22 @@ namespace Infrastructure.Services
     public class DoctorService: IDoctorService
     {
         private readonly ApplicationDbContext _context;
-        private readonly IDocumentService _documentService;
         private readonly UserManager<User> _userManager;
 
-        public DoctorService(UserManager<User> userManager, ApplicationDbContext context, IDocumentService documentService)
+        public DoctorService(UserManager<User> userManager, ApplicationDbContext context)
         {
             _userManager = userManager;
 
             _context = context;
-            _documentService = documentService;
         }
 
-        public async Task<ApiResponse<IEnumerable<DoctorResponseDto>>> GetAllDoctorsAsync(bool? isActive = null)
+        public async Task<ApiResponse<IEnumerable<DoctorResponseDto>>> GetAllDoctorsAsync(bool? isActive = null, int? clinicId = null)
         {
             var query = _context.Doctors
+                .AsNoTracking()
                 .Include(d => d.User)
-                .Include(d => d.Clinic)
+                .Include(d => d.DoctorClinics)
+                    .ThenInclude(dc => dc.Clinic)
                 .AsQueryable();
 
             if (isActive.HasValue)
@@ -39,28 +39,39 @@ namespace Infrastructure.Services
                 query = query.Where(d => d.IsActive == isActive.Value);
             }
 
-            var doctors = await query.ToListAsync();
+            if (clinicId.HasValue)
+            {
+                query = query.Where(d => d.DoctorClinics.Any(dc => dc.ClinicId == clinicId.Value));
+            }
 
+            var doctors = await query.ToListAsync();
             var result = doctors.Select(d => new DoctorResponseDto
             {
                 UserId = d.UserId,
                 Username = d.User.UserName ?? string.Empty,
                 FullName = d.User.FullName,
-                ClinicId = d.ClinicId,
-                ClinicName = d.Clinic.Name,
-                DoctorPercentage = d.DoctorPercentage,
-                CenterPercentage = d.CenterPercentage,
-                IsActive = d.IsActive
+                IsActive = d.IsActive,
+                Clinics = d.DoctorClinics
+                    .Where(dc => !clinicId.HasValue || dc.ClinicId == clinicId.Value) 
+                    .Select(dc => new DoctorClinicSummaryDto
+                    {
+                        ClinicId = dc.ClinicId,
+                        ClinicName = dc.Clinic.Name,
+                        DoctorPercentage = dc.DoctorPercentage,
+                        CenterPercentage = dc.CenterPercentage
+                    }).ToList()
             });
 
             return new ApiResponse<IEnumerable<DoctorResponseDto>>(result, "تم جلب الأطباء بنجاح", 200, true);
         }
-        public async Task<ApiResponse<DoctorResponseDto>> GetDoctorByIdAsync( string Userid)
+        public async Task<ApiResponse<DoctorResponseDto>> GetDoctorByIdAsync(string userId)
         {
             var doctor = await _context.Doctors
+                .AsNoTracking()
                 .Include(d => d.User)
-                .Include(d => d.Clinic)
-                .FirstOrDefaultAsync(d => d.UserId == Userid);
+                .Include(d => d.DoctorClinics)
+                    .ThenInclude(dc => dc.Clinic)
+                .FirstOrDefaultAsync(d => d.UserId == userId);
 
             if (doctor == null)
                 return new ApiResponse<DoctorResponseDto>("الطبيب غير موجود", 404, false);
@@ -70,15 +81,19 @@ namespace Infrastructure.Services
                 UserId = doctor.UserId,
                 Username = doctor.User.UserName ?? string.Empty,
                 FullName = doctor.User.FullName,
-                ClinicId = doctor.ClinicId,
-                ClinicName = doctor.Clinic.Name,
-                DoctorPercentage = doctor.DoctorPercentage,
-                CenterPercentage = doctor.CenterPercentage,
-                IsActive = doctor.IsActive
+                IsActive = doctor.IsActive,
+                Clinics = doctor.DoctorClinics.Select(dc => new DoctorClinicSummaryDto
+                {
+                    ClinicId = dc.ClinicId,
+                    ClinicName = dc.Clinic.Name,
+                    DoctorPercentage = dc.DoctorPercentage,
+                    CenterPercentage = dc.CenterPercentage
+                }).ToList()
             };
 
             return new ApiResponse<DoctorResponseDto>(response, "تم جلب بيانات الطبيب بنجاح", 200, true);
         }
+
         public async Task<ApiResponse<bool>> UpdateDoctorAsync(UpdateDoctorDto model)
         {
             var doctor = await _context.Doctors
@@ -88,76 +103,91 @@ namespace Infrastructure.Services
             if (doctor == null)
                 return new ApiResponse<bool>("الطبيب غير موجود", 404, false);
 
-            if (doctor.ClinicId != model.ClinicId)
-            {
-                var clinicExists = await _context.Clinics.AnyAsync(c => c.Id == model.ClinicId);
-                if (!clinicExists)
-                    return new ApiResponse<bool>("العيادة المحددة غير موجودة", 400, false);
-
-                doctor.ClinicId = model.ClinicId;
-            }
-
             doctor.User.FullName = model.FullName;
-
-            doctor.DoctorPercentage = model.DoctorPercentage;
-
-            doctor.CenterPercentage = 100 - model.DoctorPercentage;
-
             doctor.IsActive = model.IsActive;
 
-            _context.Doctors.Update(doctor);
-            await _context.SaveChangesAsync();
+            try
+            {
+                _context.Doctors.Update(doctor);
+                await _context.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                var errorMessage = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+                return new ApiResponse<bool>($"حدث خطأ أثناء تحديث بيانات الطبيب: {errorMessage}", 500, false);
+            }
 
             return new ApiResponse<bool>(true, "تم تحديث بيانات الطبيب بنجاح", 200, true);
         }
+
         public async Task<ApiResponse<bool>> DeleteOrDeactivateDoctorByUserIdAsync(string userId)
         {
             var doctor = await _context.Doctors
                 .Include(d => d.User)
                 .Include(d => d.Appointments)
                 .Include(d => d.Schedules)
+                .Include(d => d.DoctorClinics)
+                    .ThenInclude(dc => dc.Schedules)
                 .FirstOrDefaultAsync(d => d.UserId == userId);
 
             if (doctor == null)
                 return new ApiResponse<bool>("هذا المستخدم ليس طبيباً أو غير موجود", 404, false);
 
             bool hasAppointments = doctor.Appointments != null && doctor.Appointments.Any();
-            bool hasSchedules = doctor.Schedules != null && doctor.Schedules.Any();
+            bool hasSchedules = (doctor.Schedules != null && doctor.Schedules.Any()) ||
+                                  (doctor.DoctorClinics != null && doctor.DoctorClinics.SelectMany(dc => dc.Schedules).Any());
 
-            if (hasAppointments || hasSchedules)
+            bool hasClinics = doctor.DoctorClinics != null && doctor.DoctorClinics.Any();
+
+            if (hasAppointments || hasSchedules || hasClinics)
             {
                 if (!doctor.IsActive)
                 {
-                    return new ApiResponse<bool>(false, "هذا الطبيب مرتبط بمواعيد أو جداول عمل مسجلة وهو معطل بالفعل.", 400, false);
+                    return new ApiResponse<bool>(false, "هذا الطبيب مرتبط بعيادات أو مواعيد مسجلة وهو معطل بالفعل.", 400, false);
                 }
 
-                // تعطيل الطبيب بدلاً من حذفه لوجود ارتباطات سابقة
                 doctor.IsActive = false;
+                if (doctor.DoctorClinics != null)
+                {
+                    foreach (var clinicRelation in doctor.DoctorClinics)
+                    {
+                        clinicRelation.IsActive = false;
+                    }
+                }
                 _context.Doctors.Update(doctor);
                 await _context.SaveChangesAsync();
 
-                return new ApiResponse<bool>(true, "الطبيب مرتبط بجداول مواعيد أو حجوزات سابقة، لذلك تم تعطيله بدلاً من حذفه لسلامة البيانات.", 200, true);
+                return new ApiResponse<bool>(true, "الطبيب مرتبط بعيادات أو مواعيد سابقة، لذلك تم تعطيله وتعطيل ارتباطاته لسلامة البيانات.", 200, true);
             }
             else
             {
-
-                var loginLogs = await _context.Set<UserLoginLog>().Where(l => l.UserId == userId).ToListAsync();
-                if (loginLogs.Any())
+                using var transaction = await _context.Database.BeginTransactionAsync();
+                try
                 {
-                    _context.Set<UserLoginLog>().RemoveRange(loginLogs);
-                    await _context.SaveChangesAsync();
-                }
+                    var loginLogs = await _context.Set<UserLoginLog>().Where(l => l.UserId == userId).ToListAsync();
+                    if (loginLogs.Any())
+                    {
+                        _context.Set<UserLoginLog>().RemoveRange(loginLogs);
+                    }
 
-                var result = await _userManager.DeleteAsync(doctor.User);
-                if (!result.Succeeded)
+                    var result = await _userManager.DeleteAsync(doctor.User);
+                    if (!result.Succeeded)
+                    {
+                        await transaction.RollbackAsync();
+                        var errors = string.Join(", ", result.Errors.Select(e => e.Description));
+                        return new ApiResponse<bool>(errors, 400, false);
+                    }
+
+                    await transaction.CommitAsync();
+                    return new ApiResponse<bool>(true, "لم يكن الطبيب مرتبطاً بأي عيادات أو مواعيد، وتم حذفه وسجلاته بنجاح.", 200, true);
+                }
+                catch (Exception ex)
                 {
-                    var errors = string.Join(", ", result.Errors.Select(e => e.Description));
-                    return new ApiResponse<bool>(errors, 400, false);
+                    await transaction.RollbackAsync();
+                    var errorMessage = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+                    return new ApiResponse<bool>($"حدث خطأ أثناء محاولة حذف الطبيب: {errorMessage}", 500, false);
                 }
-
-                return new ApiResponse<bool>(true, "لم يكن الطبيب مرتبطاً بأي مواعيد، وتم حذفه وسجلاته بنجاح.", 200, true);
             }
-
         }
         public async Task<ApiResponse<bool>> ToggleUserStatusAsync(string userId)
         {
@@ -167,36 +197,63 @@ namespace Infrastructure.Services
 
             bool statusChanged = false;
             string userType = "";
+            bool currentStatus = false;
 
-            var doctor = await _context.Doctors.FirstOrDefaultAsync(d => d.UserId == userId);
-            if (doctor != null)
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
             {
-                doctor.IsActive = !doctor.IsActive;
-                _context.Doctors.Update(doctor);
-                statusChanged = true;
-                userType = "الطبيب";
-            }
+                var doctor = await _context.Doctors
+                    .Include(d => d.DoctorClinics)
+                    .FirstOrDefaultAsync(d => d.UserId == userId);
 
-            var employee = await _context.Employees.FirstOrDefaultAsync(e => e.UserId == userId);
-            if (employee != null)
+                if (doctor != null)
+                {
+                    doctor.IsActive = !doctor.IsActive;
+                    currentStatus = doctor.IsActive;
+
+                    if (!currentStatus && doctor.DoctorClinics != null)
+                    {
+                        foreach (var clinicRelation in doctor.DoctorClinics)
+                        {
+                            clinicRelation.IsActive = false;
+                        }
+                    }
+
+                    _context.Doctors.Update(doctor);
+                    statusChanged = true;
+                    userType = "الطبيب";
+                }
+
+                var employee = await _context.Employees.FirstOrDefaultAsync(e => e.UserId == userId);
+                if (employee != null)
+                {
+                    employee.IsActive = !employee.IsActive;
+                    currentStatus = employee.IsActive;
+
+                    _context.Employees.Update(employee);
+                    statusChanged = true;
+                    userType = "الموظف";
+                }
+
+                if (!statusChanged)
+                {
+                    await transaction.RollbackAsync();
+                    return new ApiResponse<bool>("هذا المستخدم ليس له صفة طبيب أو موظف في النظام", 400, false);
+                }
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                string statusMessage = currentStatus ? $"تم تفعيل {userType} بنجاح" : $"تم تعطيل {userType} وتعطيل عياداته المرتبطة بنجاح";
+
+                return new ApiResponse<bool>(true, statusMessage, 200, true);
+            }
+            catch (Exception ex)
             {
-                employee.IsActive = !employee.IsActive;
-                _context.Employees.Update(employee);
-                statusChanged = true;
-                userType = "الموظف";
+                await transaction.RollbackAsync();
+                var errorMessage = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+                return new ApiResponse<bool>($"حدث خطأ أثناء تغيير حالة المستخدم: {errorMessage}", 500, false);
             }
-
-            if (!statusChanged)
-            {
-                return new ApiResponse<bool>("هذا المستخدم ليس له صفة طبيب أو موظف في النظام", 400, false);
-            }
-
-            await _context.SaveChangesAsync();
-
-            bool currentStatus = doctor?.IsActive ?? employee!.IsActive;
-            string statusMessage = currentStatus ? $"تم تفعيل {userType} بنجاح" : $"تم تعطيل {userType} بنجاح";
-
-            return new ApiResponse<bool>(true, statusMessage, 200, true);
         }
     }
 }

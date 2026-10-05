@@ -96,7 +96,8 @@ namespace Infrastructure.Services
                 Id = material.Id,
                 Name = material.Name,
                 Price = material.Price,
-                Description = material.Description ?? string.Empty
+                Description = material.Description ?? string.Empty,
+                IsActive = material.IsActive
             };
 
             return new ApiResponse<MaterialResponseDto>(responseDto, "تم إضافة الأداة بنجاح", 201, true);
