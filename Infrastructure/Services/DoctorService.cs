@@ -127,16 +127,13 @@ namespace Infrastructure.Services
                 .Include(d => d.Appointments)
                 .Include(d => d.Schedules)
                 .Include(d => d.DoctorClinics)
-                    .ThenInclude(dc => dc.Schedules)
                 .FirstOrDefaultAsync(d => d.UserId == userId);
 
             if (doctor == null)
                 return new ApiResponse<bool>("هذا المستخدم ليس طبيباً أو غير موجود", 404, false);
 
             bool hasAppointments = doctor.Appointments != null && doctor.Appointments.Any();
-            bool hasSchedules = (doctor.Schedules != null && doctor.Schedules.Any()) ||
-                                  (doctor.DoctorClinics != null && doctor.DoctorClinics.SelectMany(dc => dc.Schedules).Any());
-
+            bool hasSchedules = doctor.Schedules != null && doctor.Schedules.Any(); 
             bool hasClinics = doctor.DoctorClinics != null && doctor.DoctorClinics.Any();
 
             if (hasAppointments || hasSchedules || hasClinics)

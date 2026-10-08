@@ -20,7 +20,6 @@ namespace Domain.Entities
         public decimal CenterPercentage { get; set; }
 
         public bool IsActive { get; set; } = true;
-        public ICollection<DoctorSchedule> Schedules { get; set; } = new List<DoctorSchedule>();
         public ICollection<Appointment> Appointments { get; set; } = new List<Appointment>();
     }
 }

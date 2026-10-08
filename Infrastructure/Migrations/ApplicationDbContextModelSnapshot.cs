@@ -71,6 +71,10 @@ namespace Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<string>("MaterialsDescription")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<decimal>("NetAppointmentAmount")
                         .HasColumnType("decimal(18,2)");
 
@@ -97,9 +101,6 @@ namespace Infrastructure.Migrations
                     b.Property<decimal>("TotalMaterialsCost")
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<int>("VisitType")
-                        .HasColumnType("int");
-
                     b.HasKey("Id");
 
                     b.HasIndex("CancelledByEmployeeId");
@@ -113,38 +114,6 @@ namespace Infrastructure.Migrations
                     b.HasIndex("EmployeeId");
 
                     b.ToTable("Appointments");
-                });
-
-            modelBuilder.Entity("Domain.Entities.AppointmentMaterial", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("AppointmentId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("MaterialId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("Quantity")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(1);
-
-                    b.Property<decimal>("UnitPriceAtUsage")
-                        .HasColumnType("decimal(18,2)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("MaterialId");
-
-                    b.HasIndex("AppointmentId", "MaterialId")
-                        .IsUnique();
-
-                    b.ToTable("AppointmentMaterials");
                 });
 
             modelBuilder.Entity("Domain.Entities.Clinic", b =>
@@ -253,9 +222,6 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<int>("DoctorClinicId")
-                        .HasColumnType("int");
-
                     b.Property<string>("DoctorId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
@@ -266,8 +232,6 @@ namespace Infrastructure.Migrations
                         .HasDefaultValue(true);
 
                     b.HasKey("Id");
-
-                    b.HasIndex("DoctorClinicId");
 
                     b.HasIndex("DoctorId");
 
@@ -339,36 +303,6 @@ namespace Infrastructure.Migrations
                     b.HasKey("UserId");
 
                     b.ToTable("Employees");
-                });
-
-            modelBuilder.Entity("Domain.Entities.Material", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<bool>("IsActive")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(true);
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
-
-                    b.Property<decimal>("Price")
-                        .HasColumnType("decimal(18,2)");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("Materials");
                 });
 
             modelBuilder.Entity("Domain.Entities.OfferOrder", b =>
@@ -833,25 +767,6 @@ namespace Infrastructure.Migrations
                     b.Navigation("Employee");
                 });
 
-            modelBuilder.Entity("Domain.Entities.AppointmentMaterial", b =>
-                {
-                    b.HasOne("Domain.Entities.Appointment", "Appointment")
-                        .WithMany("AppointmentMaterials")
-                        .HasForeignKey("AppointmentId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Domain.Entities.Material", "Material")
-                        .WithMany("AppointmentMaterials")
-                        .HasForeignKey("MaterialId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Appointment");
-
-                    b.Navigation("Material");
-                });
-
             modelBuilder.Entity("Domain.Entities.Doctor", b =>
                 {
                     b.HasOne("Domain.Entities.User", "User")
@@ -884,12 +799,6 @@ namespace Infrastructure.Migrations
 
             modelBuilder.Entity("Domain.Entities.DoctorSchedule", b =>
                 {
-                    b.HasOne("Domain.Entities.DoctorClinic", "DoctorClinic")
-                        .WithMany("Schedules")
-                        .HasForeignKey("DoctorClinicId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.HasOne("Domain.Entities.Doctor", "Doctor")
                         .WithMany("Schedules")
                         .HasForeignKey("DoctorId")
@@ -897,8 +806,6 @@ namespace Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Doctor");
-
-                    b.Navigation("DoctorClinic");
                 });
 
             modelBuilder.Entity("Domain.Entities.DoctorWalletTransaction", b =>
@@ -1076,8 +983,6 @@ namespace Infrastructure.Migrations
 
             modelBuilder.Entity("Domain.Entities.Appointment", b =>
                 {
-                    b.Navigation("AppointmentMaterials");
-
                     b.Navigation("DoctorWalletTransaction");
 
                     b.Navigation("SpecialOfferBooking");
@@ -1109,8 +1014,6 @@ namespace Infrastructure.Migrations
             modelBuilder.Entity("Domain.Entities.DoctorClinic", b =>
                 {
                     b.Navigation("Appointments");
-
-                    b.Navigation("Schedules");
                 });
 
             modelBuilder.Entity("Domain.Entities.DoctorSchedule", b =>
@@ -1129,11 +1032,6 @@ namespace Infrastructure.Migrations
                     b.Navigation("SpecialOfferBookings");
 
                     b.Navigation("WalletTransactions");
-                });
-
-            modelBuilder.Entity("Domain.Entities.Material", b =>
-                {
-                    b.Navigation("AppointmentMaterials");
                 });
 
             modelBuilder.Entity("Domain.Entities.OfferOrder", b =>

@@ -141,10 +141,10 @@ namespace Infrastructure.Services
             return new ApiResponse<IEnumerable<DoctorClinicResponseDto>>(list, "تم جلب أطباء العيادة بنجاح", 200, true);
         }
 
+
         public async Task<ApiResponse<bool>> RemoveDoctorFromClinicAsync(string doctorId, int clinicId)
         {
             var doctorClinic = await _context.DoctorClinics
-                .Include(dc => dc.Schedules)
                 .FirstOrDefaultAsync(dc => dc.DoctorId == doctorId && dc.ClinicId == clinicId);
 
             if (doctorClinic == null)
@@ -152,9 +152,12 @@ namespace Infrastructure.Services
                 return new ApiResponse<bool>("علاقة الطبيب بهذه العيادة غير موجودة", 404, false);
             }
 
-            if (doctorClinic.Schedules != null && doctorClinic.Schedules.Any())
+            bool hasAppointments = await _context.Appointments
+                .AnyAsync(a => a.DoctorClinicId == doctorClinic.Id && a.DoctorId == doctorId);
+
+            if (hasAppointments)
             {
-                return new ApiResponse<bool>("لا يمكن إزالة الطبيب من هذه العيادة لوجود جداول مواعيد مسجلة مرتبطة بهما", 400, false);
+                return new ApiResponse<bool>("لا يمكن إزالة الطبيب من هذه العيادة لوجود حجوزات مسجلة مرتبطة بها", 400, false);
             }
 
             try
@@ -170,7 +173,6 @@ namespace Infrastructure.Services
 
             return new ApiResponse<bool>(true, "تم إزالة ربط الطبيب بالعيادة بنجاح", 200, true);
         }
-
         private async Task<ApiResponse<DoctorClinicResponseDto>> GetDoctorClinicDetailsAsync(int id)
         {
             var dto = await _context.DoctorClinics

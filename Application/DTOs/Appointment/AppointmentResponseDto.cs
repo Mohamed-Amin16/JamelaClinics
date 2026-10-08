@@ -9,7 +9,8 @@ namespace Application.DTOs.Appointment
         public string PatientPhoneNumber { get; set; } = string.Empty;
         public string PatientAddress { get; set; } = string.Empty;
         public string ClinicName { get; set; } = string.Empty;
-        public VisitType VisitType { get; set; }
+
+
         public int QueueNumber { get; set; }
         public DateOnly AppointmentDate { get; set; }
         public DateTime CreatedAt { get; set; }
@@ -28,6 +29,7 @@ namespace Application.DTOs.Appointment
         public decimal DoctorEarnings { get; set; }
         public decimal CenterEarnings { get; set; }
         public decimal TotalMaterialsCost { get; set; }
+        public string? MaterialsDescription { get; set; }
         public decimal NetAppointmentAmount { get; set; }
         public decimal FinalPaidAmount => ConsultationFee - DiscountAmount;
         public string CancelledByEmployeeName { get; set; } = string.Empty;

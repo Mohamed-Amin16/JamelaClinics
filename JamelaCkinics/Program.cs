@@ -1,4 +1,5 @@
 
+using API.BackgroundServices;
 using Application.Interface;
 using Domain.Entities;
 using Infrastructure.Data;
@@ -131,15 +132,13 @@ namespace JamelaCkinics
             builder.Services.AddScoped<IDoctorScheduleService, DoctorScheduleService>();
             builder.Services.AddScoped<IAppointmentService, AppointmentService>();
             builder.Services.AddScoped<IAuthService, AuthService>();
-            builder.Services.AddScoped<IMaterialService, MaterialService>();
             builder.Services.AddScoped<IEmployeeService, EmployeeService>();
 
 
 
 
 
-            builder.Services.AddScoped<IAppointmentMaterialService, AppointmentMaterialService>();
-
+            
 
 
             builder.Services.AddScoped<ITreasuryService, TreasuryService>();
@@ -150,10 +149,13 @@ namespace JamelaCkinics
             builder.Services.AddScoped<ICompanyService, CompanyService>();
             builder.Services.AddScoped<IOfferOrderService, OfferOrderService>();
 
+
+            builder.Services.AddHostedService<LoginLogsCleanupBackgroundService>();
             //=========Swagger Configuration=========
             builder.Services.AddSwaggerGen(); 
             var app = builder.Build();
 
+            
             // ==================== DATABASE SEEDING ====================
             using (var scope = app.Services.CreateScope())
             {

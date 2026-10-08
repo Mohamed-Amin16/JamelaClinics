@@ -51,11 +51,15 @@ namespace Infrastructure.Data.Configurations
             builder.Property(a => a.TotalMaterialsCost)
                 .HasColumnType("decimal(18,2)");
             
-            builder.HasOne(a => a.DoctorSchedule)
-                .WithMany()
-                .HasForeignKey(a => a.DoctorScheduleId)
-                .OnDelete(DeleteBehavior.Restrict);
+            builder.Property(a => a.MaterialsDescription)
+                .HasMaxLength(500);
             
+            
+            builder.HasOne(a => a.DoctorSchedule)
+                 .WithMany(ds => ds.Appointments)
+                 .HasForeignKey(a => a.DoctorScheduleId)
+                 .OnDelete(DeleteBehavior.Restrict);
+
             builder.HasOne(a => a.Doctor)
                      .WithMany(d => d.Appointments)
                     .HasForeignKey(a => a.DoctorId)
@@ -81,10 +85,6 @@ namespace Infrastructure.Data.Configurations
                    .HasForeignKey<DoctorWalletTransaction>(t => t.AppointmentId)
                    .OnDelete(DeleteBehavior.Restrict);
             
-            builder.HasMany(a => a.AppointmentMaterials)
-                   .WithOne(am => am.Appointment)
-                   .HasForeignKey(am => am.AppointmentId)
-                   .OnDelete(DeleteBehavior.Cascade);
 
             builder.HasOne(a => a.DoctorClinic)
                 .WithMany(dc => dc.Appointments)

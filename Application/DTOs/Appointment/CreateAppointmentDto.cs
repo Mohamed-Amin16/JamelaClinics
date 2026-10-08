@@ -15,13 +15,14 @@ namespace Application.DTOs.Appointment
         public required string PatientPhoneNumber { get; set; }
         public string PatientAddress { get; set; } = string.Empty;
 
-
-        public VisitType VisitType { get; set; } = VisitType.NewConsultation;
+        public int DoctorClinicId { get; set; }
 
         public int DoctorScheduleId { get; set; }
 
         public decimal ConsultationFee { get; set; }
         public decimal DiscountAmount { get; set; } = 0m;
-        public bool IsPaid { get; set; } 
+        public bool IsPaid { get; set; }
+        public decimal TotalMaterialsCost { get; set; } = 0m;
+        public string? MaterialsDescription { get; set; }
     }
 }

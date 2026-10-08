@@ -28,8 +28,6 @@ namespace Infrastructure.Services
                  .AsNoTracking() 
                  .Include(ds => ds.Doctor)
                        .ThenInclude(d => d.User)
-                 .Include(ds => ds.DoctorClinic)
-                       .ThenInclude(dc => dc.Clinic)
                  .Include(ds => ds.Appointments)
                  .Where(ds => ds.DoctorId == doctorId)
                  .AsQueryable();
@@ -55,8 +53,6 @@ namespace Infrastructure.Services
                 Id = ds.Id,
                 DoctorId = ds.DoctorId,
                 DoctorName = ds.Doctor.User?.FullName ?? "غير متوفر",
-                ClinicId = ds.DoctorClinicId,
-                ClinicName = ds.DoctorClinic?.Clinic?.Name ?? "غير متوفر",
                 Date = ds.Date,
                 DayName = ds.DayName,
                 IsActive = ds.IsActive,
@@ -71,8 +67,6 @@ namespace Infrastructure.Services
                 .AsNoTracking()
                 .Include(ds => ds.Doctor)
                     .ThenInclude(d => d.User)
-                .Include(ds => ds.DoctorClinic) 
-                    .ThenInclude(dc => dc.Clinic)
                 .Include(ds => ds.Appointments)
                 .FirstOrDefaultAsync(ds => ds.Id == scheduleId);
 
@@ -84,8 +78,6 @@ namespace Infrastructure.Services
                 Id = schedule.Id,
                 DoctorId = schedule.DoctorId,
                 DoctorName = schedule.Doctor.User?.FullName ?? "غير متوفر",
-                ClinicId = schedule.DoctorClinicId,
-                ClinicName = schedule.DoctorClinic?.Clinic?.Name ?? "غير متوفر", 
                 Date = schedule.Date,
                 DayName = schedule.DayName,
                 IsActive = schedule.IsActive,
@@ -101,24 +93,17 @@ namespace Infrastructure.Services
             if (!doctorExists)
                 return new ApiResponse<bool>("الطبيب غير موجود", 404, false);
 
-            var doctorClinicExists = await _context.DoctorClinics
-                .AnyAsync(dc => dc.DoctorId == model.DoctorId && dc.Id == model.DoctorClinicId);
-
-            if (!doctorClinicExists)
-                return new ApiResponse<bool>("العيادة المحددة غير صالحة أو غير مرتبطة بهذا الطبيب", 400, false);
-
             var scheduleExists = await _context.DoctorSchedules
-                .AnyAsync(ds => ds.DoctorId == model.DoctorId && ds.Date == model.Date && ds.DoctorClinicId == model.DoctorClinicId);
+                .AnyAsync(ds => ds.DoctorId == model.DoctorId && ds.Date == model.Date);
 
             if (scheduleExists)
-                return new ApiResponse<bool>("يوجد جدول مسبق لهذا الطبيب في نفس العيادة والتاريخ", 400, false);
+                return new ApiResponse<bool>("يوجد جدول مسبق لهذا الطبيب في نفس التاريخ", 400, false);
 
             string dayName = model.Date.ToDateTime(TimeOnly.MinValue).ToString("dddd", new CultureInfo("en-US"));
 
             var schedule = new DoctorSchedule
             {
                 DoctorId = model.DoctorId,
-                DoctorClinicId = model.DoctorClinicId, 
                 Date = model.Date,
                 DayName = dayName,
                 IsActive = true
@@ -189,12 +174,11 @@ namespace Infrastructure.Services
 
             var scheduleExists = await _context.DoctorSchedules
                 .AnyAsync(ds => ds.DoctorId == schedule.DoctorId
-                             && ds.DoctorClinicId == schedule.DoctorClinicId
                              && ds.Date == model.Date
                              && ds.Id != model.Id);
 
             if (scheduleExists)
-                return new ApiResponse<bool>("يوجد بالفعل جدول مسبق لهذا الطبيب في نفس العيادة ونفس التاريخ الجديد", 400, false);
+                return new ApiResponse<bool>("يوجد بالفعل جدول مسبق لهذا الطبيب في نفس التاريخ الجديد", 400, false);
 
             schedule.Date = model.Date;
             schedule.DayName = model.Date.ToDateTime(TimeOnly.MinValue).ToString("dddd", new CultureInfo("en-US"));
@@ -257,8 +241,6 @@ namespace Infrastructure.Services
                 .AsNoTracking() 
                 .Include(ds => ds.Doctor)
                     .ThenInclude(d => d.User)
-                .Include(ds => ds.DoctorClinic) 
-                    .ThenInclude(dc => dc.Clinic)
                 .Include(ds => ds.Appointments)
                 .Where(ds => ds.Date == egyptToday && ds.IsActive)
                 .Select(ds => new DoctorScheduleDayResponseDto
@@ -266,9 +248,6 @@ namespace Infrastructure.Services
                     Id = ds.Id,
                     DoctorId = ds.DoctorId,
                     DoctorName = ds.Doctor.User != null ? ds.Doctor.User.FullName : "غير متوفر",
-
-                    ClinicId = ds.DoctorClinic.ClinicId,
-                    ClinicName = ds.DoctorClinic != null && ds.DoctorClinic.Clinic != null ? ds.DoctorClinic.Clinic.Name : "غير متوفر",
 
                     Date = ds.Date,
                     DayName = ds.DayName,

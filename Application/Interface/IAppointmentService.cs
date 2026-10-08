@@ -14,7 +14,7 @@ namespace Application.Interface
         Task<ApiResponse<bool>> CreateAppointmentAsync(CreateAppointmentDto model, string currentUserId);
         Task<ApiResponse<PagedResult<AppointmentResponseDto>>> GetAppointmentsReportAsync(AppointmentQueryParameters queryParams);
 
-
+        Task<ApiResponse<bool>> HardDeleteAppointmentAsync(int appointmentId, string currentUserId);
         Task<byte[]> ExportAppointmentsToExcelAsync(AppointmentQueryParameters queryParams);
 
         Task<ApiResponse<bool>> CancelAppointmentAsync(int appointmentId, string currentUserId);
@@ -27,6 +27,7 @@ namespace Application.Interface
 
         Task<ApiResponse<List<AppointmentSummaryResponseDto>>> GetMyTodayAppointmentsSummaryAsync(string userId);
 
-
+        Task<ApiResponse<bool>> UpdateAppointmentMaterialsAsync(UpdateAppointmentMaterialsDto model);
+        Task<ApiResponse<bool>> ClearAppointmentMaterialsAsync(int appointmentId);
     }
 }

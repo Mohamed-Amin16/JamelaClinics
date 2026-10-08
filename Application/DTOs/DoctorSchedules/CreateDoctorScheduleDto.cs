@@ -10,7 +10,6 @@ namespace Application.DTOs.DoctorSchedules
     public class CreateDoctorScheduleDto
     {
         public required string DoctorId { get; set; }
-        public int DoctorClinicId { get; set; }
         public DateOnly Date { get; set; }
     }
 }

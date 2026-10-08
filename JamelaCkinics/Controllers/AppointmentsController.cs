@@ -64,6 +64,27 @@ namespace API.Controllers
 
             return File(excelBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
         }
+        [HttpDelete("hard-delete/{appointmentId}")]
+        [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> HardDeleteAppointment(int appointmentId)
+        {
+            string currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (string.IsNullOrEmpty(currentUserId))
+                return Unauthorized(new ApiResponse<object>("المستخدم غير مسجل الدخول.", 401, false));
+
+            var result = await _appointmentService.HardDeleteAppointmentAsync(appointmentId, currentUserId);
+
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, result);
+            }
+
+            return Ok(result);
+        }
         [HttpPatch("{id}/cancel")]
         [Authorize(Roles = "Reception,Admin")]
         public async Task<IActionResult> CancelAppointment(int id)
@@ -80,6 +101,7 @@ namespace API.Controllers
 
             return Ok(result);
         }
+
 
         [HttpPatch("{id}/pay")]
         [Authorize(Roles = "Reception,Admin")]
@@ -167,6 +189,7 @@ namespace API.Controllers
 
             return Ok(result);
         }
+
         [HttpGet("details-with-materials/{appointmentId}")]
         [ProducesResponseType(typeof(ApiResponse<AppointmentDetailsWithMaterialsDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
@@ -197,6 +220,39 @@ namespace API.Controllers
             }
 
             var result = await _appointmentService.GetMyTodayAppointmentsSummaryAsync(userId);
+
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, result);
+            }
+
+            return Ok(result);
+        }
+        [HttpPut("update-materials")]
+        [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> UpdateAppointmentMaterials([FromBody] UpdateAppointmentMaterialsDto model)
+        {
+            
+            var result = await _appointmentService.UpdateAppointmentMaterialsAsync(model);
+
+            if (!result.IsSuccess)
+            {
+                return StatusCode(result.StatusCode, result);
+            }
+
+            return Ok(result);
+        }
+
+        [HttpDelete("clear-materials/{appointmentId}")]
+        [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> ClearAppointmentMaterials(int appointmentId)
+        {
+            
+            var result = await _appointmentService.ClearAppointmentMaterialsAsync(appointmentId);
 
             if (!result.IsSuccess)
             {

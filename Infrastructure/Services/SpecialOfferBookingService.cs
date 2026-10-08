@@ -179,6 +179,7 @@ namespace Infrastructure.Services
             return new ApiResponse<IEnumerable<SpecialOfferBookingResponseDto>>(bookings, "تم جلب جميع حجوزات العروض بنجاح.", 200, true);
         }
 
+
         public async Task<ApiResponse<bool>> CreateAppointmentFromSpecialOfferAsync(CreateAppointmentFromOfferDto dto, string userId)
         {
             using var transaction = await _context.Database.BeginTransactionAsync();
@@ -201,8 +202,13 @@ namespace Infrastructure.Services
                 if (booking.IsRedeemed || booking.AppointmentId != null)
                     return new ApiResponse<bool>("هذا العرض تم استخدامه مسبقاً وتم تحويله لموعد من قبل.", 400, false);
 
+                var doctorClinic = await _context.DoctorClinics
+                    .FirstOrDefaultAsync(dc => dc.Id == dto.DoctorClinicId && dc.DoctorId == dto.DoctorId && dc.IsActive);
+
+                if (doctorClinic == null)
+                    return new ApiResponse<bool>("عذراً، الطبيب المختار لا يمتلك هذه العيادة أو العيادة غير مفعلة حالياً.", 400, false);
+
                 var schedule = await _context.DoctorSchedules
-                    .Include(s => s.DoctorClinic)
                     .Include(s => s.Doctor)
                     .FirstOrDefaultAsync(s => s.Id == dto.DoctorScheduleId);
 
@@ -212,8 +218,8 @@ namespace Infrastructure.Services
                 if (schedule.DoctorId != dto.DoctorId)
                     return new ApiResponse<bool>("الدكتور المحدد غير مطابق لجدول الموعد المرسل.", 400, false);
 
-                if (!schedule.IsActive || !schedule.Doctor.IsActive || !schedule.DoctorClinic.IsActive)
-                    return new ApiResponse<bool>("عذراً، الطبيب أو جدول الموعد أو عيادة الطبيب غير مفعلة حالياً", 400, false);
+                if (!schedule.IsActive || !schedule.Doctor.IsActive)
+                    return new ApiResponse<bool>("عذراً، الطبيب أو جدول الموعد غير مفعل حالياً", 400, false);
 
                 decimal consultationFee = booking.SpecialOffer.OfferPrice;
                 decimal discountAmount = 0m;
@@ -221,14 +227,12 @@ namespace Infrastructure.Services
 
                 decimal baseNet = consultationFee - totalMaterialsCost;
 
-                decimal docPercentage = schedule.DoctorClinic.DoctorPercentage;
-                decimal centerPercentage = schedule.DoctorClinic.CenterPercentage;
+                decimal docPercentage = doctorClinic.DoctorPercentage;
+                decimal centerPercentage = doctorClinic.CenterPercentage;
 
                 decimal centerEarnings = baseNet * (centerPercentage / 100m);
-
                 decimal baseDoctorEarnings = baseNet * (docPercentage / 100m);
                 decimal docEarnings = baseDoctorEarnings - discountAmount;
-
                 decimal netAmount = baseNet - discountAmount;
 
                 int lastQueueNumber = await _context.Appointments
@@ -248,9 +252,8 @@ namespace Infrastructure.Services
 
                     DoctorId = dto.DoctorId,
                     DoctorScheduleId = dto.DoctorScheduleId,
-                    DoctorClinicId = schedule.DoctorClinicId, 
+                    DoctorClinicId = dto.DoctorClinicId, 
                     AppointmentDate = schedule.Date,
-                    VisitType = dto.VisitType,
 
                     ConsultationFee = consultationFee,
                     DiscountAmount = discountAmount,
@@ -278,7 +281,7 @@ namespace Infrastructure.Services
                     Amount = netAmount,
                     Description = $"تحصيل قيمة عرض خاص: {booking.SpecialOffer.Title} للمريض: {booking.PatientName}",
                     AppointmentId = appointment.Id,
-                    UserId = userId,
+                    UserId = appointment.EmployeeId,
                     CreatedAt = cairoTime
                 };
 

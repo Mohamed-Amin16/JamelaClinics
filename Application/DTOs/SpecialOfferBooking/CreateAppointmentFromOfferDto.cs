@@ -13,7 +13,7 @@ namespace Application.DTOs.SpecialOfferBooking
         public required string DoctorId { get; set; }
         
         public int DoctorScheduleId { get; set; }
-        public VisitType VisitType { get; set; } = VisitType.NewConsultation;
+        public int DoctorClinicId { get; set; }
 
     }
 }
