@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Domain.Enums;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -7,6 +8,7 @@ using System.Threading.Tasks;
 namespace Application.DTOs.Appointment
 {
     public class AppointmentQueryParameters : PaginationParams
+
     {
         public AppointmentPeriod? Period { get; set; }
 
@@ -17,5 +19,6 @@ namespace Application.DTOs.Appointment
         public string? EmployeeId { get; set; }
         public int? DoctorScheduleId { get; set; }
         public int? ClinicId { get; set; }
+        public AppointmentStatus? Status { get; set; }
     }
 }

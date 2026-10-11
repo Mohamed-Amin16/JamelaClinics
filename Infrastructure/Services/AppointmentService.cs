@@ -172,6 +172,11 @@ namespace Infrastructure.Services
             {
                 query = query.Where(a => a.DoctorClinic.ClinicId == queryParams.ClinicId.Value);
             }
+            if (queryParams.Status.HasValue)
+            {
+                query = query.Where(a => a.Status == queryParams.Status.Value);
+            }
+
 
             TimeZoneInfo egyptTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
             DateTime egyptNowTime = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, egyptTimeZone);
@@ -281,9 +286,23 @@ namespace Infrastructure.Services
                 .AsNoTracking()
                 .AsQueryable();
 
+            if (!string.IsNullOrEmpty(queryParams.DoctorId))
+            {
+                query = query.Where(a => a.DoctorId == queryParams.DoctorId);
+            }
+
+            if (!string.IsNullOrEmpty(queryParams.EmployeeId))
+            {
+                query = query.Where(a => a.EmployeeId == queryParams.EmployeeId);
+            }
             if (queryParams.ClinicId.HasValue)
             {
                 query = query.Where(a => a.DoctorClinic.ClinicId == queryParams.ClinicId.Value);
+            }
+
+            if (queryParams.Status.HasValue)
+            {
+                query = query.Where(a => a.Status == queryParams.Status.Value);
             }
 
             TimeZoneInfo egyptTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
@@ -644,7 +663,7 @@ namespace Infrastructure.Services
                     Type = WalletTransactionType.Deposit,
                     Amount = appointment.DoctorEarnings,
                     AppointmentId = appointment.Id,
-                    EmployeeId = employee?.UserId, 
+                    EmployeeId = appointment.EmployeeId, 
                     Description = $"إيداع أرباح الكشف حجز رقم #{appointment.Id}",
                     CreatedAt = egyptNow
                 };
