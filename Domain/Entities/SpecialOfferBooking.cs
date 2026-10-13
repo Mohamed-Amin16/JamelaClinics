@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Domain.Enums;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -15,7 +16,7 @@ namespace Domain.Entities
 
         public int SpecialOfferId { get; set; }
         public SpecialOffer SpecialOffer { get; set; }
-
+        public PaymentMethod PaymentMethod { get; set; } = PaymentMethod.Cash;
         public decimal PaidAmount { get; set; }
         public bool IsRedeemed { get; set; } = false; 
 
@@ -23,6 +24,7 @@ namespace Domain.Entities
         public Employee Employee { get; set; }
         public int? AppointmentId { get; set; }
         public Appointment? Appointment { get; set; }
+
         public DateTime CreatedAt { get; set; }
     }
 }

@@ -23,9 +23,10 @@ namespace Infrastructure.Services
         }
 
 
+
         public async Task<ApiResponse<SpecialOfferBookingResponseDto>> CreateBookingAsync(CreateSpecialOfferBookingDto dto, string employeeId)
         {
-            try // <-- إضافة الـ try-catch لمعرفة الخطأ بالتحديد
+            try
             {
                 var offer = await _context.SpecialOffers.FindAsync(dto.SpecialOfferId);
                 if (offer == null)
@@ -48,6 +49,9 @@ namespace Infrastructure.Services
                     PatientAddress = dto.PatientAddress,
                     SpecialOfferId = dto.SpecialOfferId,
                     PaidAmount = offer.OfferPrice,
+
+                    PaymentMethod = dto.PaymentMethod,
+
                     EmployeeId = employeeId,
                     IsRedeemed = false,
                     CreatedAt = cairoTime
@@ -65,6 +69,9 @@ namespace Infrastructure.Services
                     SpecialOfferId = offer.Id,
                     SpecialOfferTitle = offer.Title,
                     PaidAmount = booking.PaidAmount,
+
+                    PaymentMethod = booking.PaymentMethod,
+
                     IsRedeemed = booking.IsRedeemed,
                     EmployeeId = employee.UserId,
                     EmployeeName = employee.User?.FullName ?? "غير معروف",
@@ -80,6 +87,7 @@ namespace Infrastructure.Services
                 return new ApiResponse<SpecialOfferBookingResponseDto>(null!, $"Database Error: {detailedError}", 500, false);
             }
         }
+
         public async Task<ApiResponse<SpecialOfferBookingResponseDto>> UpdateBookingAsync(UpdateSpecialOfferBookingDto dto, string employeeId)
         {
             var booking = await _context.SpecialOfferBookings
@@ -91,11 +99,9 @@ namespace Infrastructure.Services
             if (booking == null)
                 return new ApiResponse<SpecialOfferBookingResponseDto>("حجز العرض غير موجود.", 404, false);
 
-            // منع التعديل إذا تم استهلاك/استخدام الحجز بالفعل
             if (booking.IsRedeemed)
                 return new ApiResponse<SpecialOfferBookingResponseDto>("لا يمكن تعديل هذا الحجز لأنه تم استخدامه بالفعل.", 400, false);
 
-            // التأكد من أن الموظف الحالي مسجل في النظام
             var employee = await _context.Employees
                 .Include(e => e.User)
                 .FirstOrDefaultAsync(e => e.UserId == employeeId);
@@ -103,7 +109,6 @@ namespace Infrastructure.Services
             if (employee == null)
                 return new ApiResponse<SpecialOfferBookingResponseDto>("الموظف المسؤول غير مسجل في النظام.", 404, false);
 
-            // التأكد من أن العرض المطلوب موجود
             var offer = await _context.SpecialOffers.FindAsync(dto.SpecialOfferId);
             if (offer == null)
                 return new ApiResponse<SpecialOfferBookingResponseDto>("العرض المطلوب غير موجود.", 404, false);
@@ -113,7 +118,10 @@ namespace Infrastructure.Services
             booking.PatientAddress = dto.PatientAddress;
             booking.SpecialOfferId = dto.SpecialOfferId;
             booking.PaidAmount = offer.OfferPrice;
-            booking.EmployeeId = employeeId; // تحديث الموظف المسؤول ليصبح هو من قام بآخر تعديل (أو تثبيته حسب رغبتك)
+
+            booking.PaymentMethod = dto.PaymentMethod;
+
+            booking.EmployeeId = employeeId;
 
             _context.SpecialOfferBookings.Update(booking);
             await _context.SaveChangesAsync();
@@ -127,6 +135,9 @@ namespace Infrastructure.Services
                 SpecialOfferId = offer.Id,
                 SpecialOfferTitle = offer.Title,
                 PaidAmount = booking.PaidAmount,
+
+                PaymentMethod = booking.PaymentMethod,
+
                 IsRedeemed = booking.IsRedeemed,
                 EmployeeId = employee.UserId,
                 EmployeeName = employee.User?.FullName ?? "غير معروف",
@@ -168,6 +179,7 @@ namespace Infrastructure.Services
                     SpecialOfferId = b.SpecialOfferId,
                     SpecialOfferTitle = b.SpecialOffer != null ? b.SpecialOffer.Title : string.Empty,
                     PaidAmount = b.PaidAmount,
+                    PaymentMethod = b.PaymentMethod,
                     IsRedeemed = b.IsRedeemed,
                     EmployeeId = b.EmployeeId,
                     EmployeeName = b.Employee != null && b.Employee.User != null ? b.Employee.User.FullName : "غير معروف",
@@ -267,6 +279,7 @@ namespace Infrastructure.Services
                     TotalMaterialsCost = totalMaterialsCost,
 
                     Status = AppointmentStatus.InProgress,
+                    PaymentMethod = booking.PaymentMethod,
                     CreatedAt = cairoTime,
 
                     SpecialOfferBooking = booking

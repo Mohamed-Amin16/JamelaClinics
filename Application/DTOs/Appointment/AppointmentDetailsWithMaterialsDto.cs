@@ -15,6 +15,8 @@ namespace Application.DTOs.Appointment
         public string PatientAddress { get; set; } = string.Empty;
         public string ClinicName { get; set; } = string.Empty;
         public VisitType? VisitType { get; set; }
+
+        public PaymentMethod? PaymentMethod { get; set; }
         public int QueueNumber { get; set; }
         public string AppointmentDate { get; set; } = string.Empty;
         public string Status { get; set; } = string.Empty;

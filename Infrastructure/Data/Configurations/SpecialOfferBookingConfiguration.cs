@@ -29,6 +29,9 @@ namespace Infrastructure.Data.Configurations
             builder.Property(b => b.PaidAmount)
                 .HasColumnType("decimal(18,2)");
 
+            builder.Property(b => b.PaymentMethod)
+                .IsRequired();
+
             builder.HasOne(b => b.Employee)
                 .WithMany(e => e.SpecialOfferBookings)
                 .HasForeignKey(b => b.EmployeeId)

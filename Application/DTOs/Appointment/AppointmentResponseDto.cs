@@ -21,6 +21,8 @@ namespace Application.DTOs.Appointment
         public string EmployeeName { get; set; } = string.Empty;
 
         public AppointmentStatus Status { get; set; }
+        public PaymentMethod? PaymentMethod { get; set; }
+        public string PaymentMethodText { get; set; } = string.Empty;
         public decimal ConsultationFee { get; set; }
 
         public decimal DiscountAmount { get; set; }

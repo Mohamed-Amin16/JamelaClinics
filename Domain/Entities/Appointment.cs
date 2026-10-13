@@ -44,6 +44,7 @@ namespace Domain.Entities
             public decimal CenterEarnings { get; set; }
             public decimal DiscountAmount { get; set; } = 0m;
 
+            public PaymentMethod? PaymentMethod { get; set; }
             public TreasuryTransaction? TreasuryTransaction { get; set; }
             public DoctorWalletTransaction? DoctorWalletTransaction { get; set; }
             public SpecialOfferBooking? SpecialOfferBooking { get; set; }

@@ -21,7 +21,7 @@ namespace API.Controllers
         }
 
         [HttpPost("expense")]
-        [Authorize(Roles = "Reception,Admin,Accountant")] // تقدر تعدل الأدوار المسموح لها حسب نظام الصلاحيات عندك
+        [Authorize(Roles = "Reception,Admin,Accountant")] 
         [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status401Unauthorized)]
@@ -36,6 +36,29 @@ namespace API.Controllers
                 return Unauthorized(new ApiResponse<bool>("غير مسموح، يرجى تسجيل الدخول", 401, false));
 
             var result = await _treasuryService.AddExpenseAsync(dto, currentUserId);
+
+            if (!result.IsSuccess)
+                return BadRequest(result);
+
+            return Ok(result);
+        }
+
+        [HttpPost("deposit")]
+        [Authorize(Roles = "Admin,Accountant")]
+        [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> AddDeposit([FromBody] AddTreasuryDepositDto dto)
+        {
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
+
+            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (string.IsNullOrEmpty(currentUserId))
+                return Unauthorized(new ApiResponse<bool>("غير مسموح، يرجى تسجيل الدخول", 401, false));
+
+            var result = await _treasuryService.AddTreasuryDepositAsync(dto, currentUserId);
 
             if (!result.IsSuccess)
                 return BadRequest(result);

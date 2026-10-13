@@ -1,6 +1,7 @@
 ﻿using Application.DTOs;
 using Application.DTOs.Appointment;
 using Domain.Common;
+using Domain.Enums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,7 +19,7 @@ namespace Application.Interface
         Task<byte[]> ExportAppointmentsToExcelAsync(AppointmentQueryParameters queryParams);
 
         Task<ApiResponse<bool>> CancelAppointmentAsync(int appointmentId, string currentUserId);
-        Task<ApiResponse<bool>> MarkAppointmentAsPaidAsync(int appointmentId, string currentUserId);
+        Task<ApiResponse<bool>> MarkAppointmentAsPaidAsync(int appointmentId, PaymentMethod paymentMethod, string currentUserId);
         Task<ApiResponse<bool>> CompleteAppointmentAsync(int appointmentId, string currentUserId);
         Task<ApiResponse<List<AppointmentResponseDto>>> GetAppointmentsByScheduleIdAsync(int scheduleId);
         Task<ApiResponse<bool>> UpdateAppointmentAsync(UpdateAppointmentDto model, string currentUserId);

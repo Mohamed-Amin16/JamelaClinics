@@ -48,6 +48,35 @@ namespace Infrastructure.Services
 
             return new ApiResponse<bool>(true, "تم خصم المصروف وتسجيل الحركة في الخزينة بنجاح", 200, true);
         }
+
+        public async Task<ApiResponse<bool>> AddTreasuryDepositAsync(AddTreasuryDepositDto dto, string currentUserId)
+        {
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == currentUserId);
+            if (user == null)
+                return new ApiResponse<bool>("المستخدم الحالي غير موجود في النظام", 404, false);
+
+            if (dto.Amount <= 0)
+                return new ApiResponse<bool>("يجب أن يكون المبلغ المراد إضافته أكبر من الصفر", 400, false);
+
+            TimeZoneInfo egyptTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
+            DateTime egyptNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, egyptTimeZone);
+
+            var transaction = new TreasuryTransaction
+            {
+                Type = TransactionType.Income,
+                Amount = dto.Amount,
+                Description = dto.Description,
+                UserId = currentUserId,
+                AppointmentId = null,
+                OfferOrderId = null,
+                CreatedAt = egyptNow
+            };
+
+            _context.TreasuryTransactions.Add(transaction);
+            await _context.SaveChangesAsync();
+
+            return new ApiResponse<bool>(true, "تم إضافة الرصيد وتجيل الحركة في الخزينة بنجاح", 200, true);
+        }
         public async Task<ApiResponse<PagedResult<TreasuryTransactionResponseDto>>> GetTreasuryTransactionsReportAsync(TreasuryQueryParameters queryParams)
         {
             var query = _context.TreasuryTransactions
@@ -326,46 +355,58 @@ namespace Infrastructure.Services
 
             return new ApiResponse<TreasuryReportResponseDto>(summaryDto, "تم جلب الملخص المالي للخزينة بنجاح", 200, true);
         }
+        
         public async Task<ApiResponse<bool>> UpdateExpenseAsync(int id, CreateExpenseDto dto, string currentUserId)
         {
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == currentUserId);
             if (user == null)
                 return new ApiResponse<bool>("المستخدم الحالي غير موجود في النظام", 404, false);
 
-            var transaction = await _context.TreasuryTransactions.FirstOrDefaultAsync(t => t.Id == id);
-            if (transaction == null)
-                return new ApiResponse<bool>("حركة المصروف غير موجودة", 404, false);
+            var transaction = await _context.TreasuryTransactions
+                .Include(t => t.DoctorWalletTransaction)
+                .FirstOrDefaultAsync(t => t.Id == id);
 
-            if (transaction.Type != TransactionType.Expense)
-                return new ApiResponse<bool>("لا يمكن تعديل هذه الحركة بهذه الطريقة", 400, false);
+            if (transaction == null)
+                return new ApiResponse<bool>("الحركة غير موجودة في الخزينة", 404, false);
+
+            if (transaction.AppointmentId.HasValue)
+                return new ApiResponse<bool>("عذراً، لا يمكن تعديل حركة مرتبطة بحجز كشف من الخزينة", 400, false);
+
+            if (transaction.DoctorWalletTransaction != null)
+                return new ApiResponse<bool>("عذراً، لا يمكن تعديل حركة مرتبطة بمحفظة الطبيب", 400, false);
 
             TimeZoneInfo egyptTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
             DateTime egyptNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, egyptTimeZone);
 
             transaction.Amount = dto.Amount;
             transaction.Description = dto.Description;
-            transaction.UserId = currentUserId; 
-            transaction.CreatedAt = egyptNow;   
+            transaction.UserId = currentUserId;
+            transaction.CreatedAt = egyptNow;
 
             _context.TreasuryTransactions.Update(transaction);
             await _context.SaveChangesAsync();
 
-            return new ApiResponse<bool>(true, "تم تعديل المصروف وتحديث البيانات بنجاح", 200, true);
+            return new ApiResponse<bool>(true, "تم تعديل الحركة وتحديث البيانات بنجاح", 200, true);
         }
-
         public async Task<ApiResponse<bool>> DeleteExpenseAsync(int id)
         {
-            var transaction = await _context.TreasuryTransactions.FirstOrDefaultAsync(t => t.Id == id);
-            if (transaction == null)
-                return new ApiResponse<bool>("حركة المصروف غير موجودة", 404, false);
+            var transaction = await _context.TreasuryTransactions
+                .Include(t => t.DoctorWalletTransaction)
+                .FirstOrDefaultAsync(t => t.Id == id);
 
-            if (transaction.Type != TransactionType.Expense)
-                return new ApiResponse<bool>("لا يمكن حذف هذه الحركة بهذه الطريقة", 400, false);
+            if (transaction == null)
+                return new ApiResponse<bool>("الحركة غير موجودة في الخزينة", 404, false);
+
+            if (transaction.AppointmentId.HasValue)
+                return new ApiResponse<bool>("عذراً، لا يمكن حذف حركة مرتبطة بحجز كشف بشكل مباشر من الخزينة", 400, false);
+
+            if (transaction.DoctorWalletTransaction != null)
+                return new ApiResponse<bool>("عذراً، لا يمكن حذف حركة مرتبطة بمحفظة الطبيب", 400, false);
 
             _context.TreasuryTransactions.Remove(transaction);
             await _context.SaveChangesAsync();
 
-            return new ApiResponse<bool>(true, "تم حذف المصروف بنجاح", 200, true);
+            return new ApiResponse<bool>(true, "تم حذف الحركة من الخزينة بنجاح", 200, true);
         }
     }
 }

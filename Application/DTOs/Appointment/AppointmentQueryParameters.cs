@@ -20,5 +20,6 @@ namespace Application.DTOs.Appointment
         public int? DoctorScheduleId { get; set; }
         public int? ClinicId { get; set; }
         public AppointmentStatus? Status { get; set; }
+        public PaymentMethod? PaymentMethod { get; set; }
     }
 }

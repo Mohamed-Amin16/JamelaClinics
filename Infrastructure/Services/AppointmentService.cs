@@ -30,6 +30,16 @@ namespace Infrastructure.Services
         public async Task<ApiResponse<bool>> CreateAppointmentAsync(CreateAppointmentDto model, string currentUserId)
         {
             using var transaction = await _context.Database.BeginTransactionAsync();
+            
+            if (model.IsPaid && model.PaymentMethod == null)
+            {
+                return new ApiResponse<bool>("عذراً، يجب تحديد طريقة الدفع طالما أن الحجز مدفوع", 400, false);
+            }
+
+            if (!model.IsPaid)
+            {
+                model.PaymentMethod = null;
+            }
             try
             {
                 var schedule = await _context.DoctorSchedules
@@ -110,6 +120,9 @@ namespace Infrastructure.Services
                     CenterEarnings = centerEarnings,
                     QueueNumber = nextQueueNumber,
                     Status = initialStatus,
+
+                    PaymentMethod = model.IsPaid ? model.PaymentMethod : null,
+
                     CreatedAt = egyptCurrentTime
                 };
 
@@ -125,6 +138,7 @@ namespace Infrastructure.Services
                         Type = TransactionType.Income,
                         Amount = treasuryAmount,
                         Description = $"إيراد كشف المريض: {model.PatientName} (رقم الحجز: {appointment.Id})",
+                        // تم شطب PaymentMethod من هنا لأنها غير موجودة في جدول TreasuryTransaction
                         AppointmentId = appointment.Id,
                         UserId = currentUserId,
                         CreatedAt = egyptCurrentTime
@@ -144,6 +158,7 @@ namespace Infrastructure.Services
                 return new ApiResponse<bool>($"حدث خطأ أثناء حفظ الحجز: {ex.Message}", 500, false);
             }
         }
+
         public async Task<ApiResponse<PagedResult<AppointmentResponseDto>>> GetAppointmentsReportAsync(AppointmentQueryParameters queryParams)
         {
             var query = _context.Appointments
@@ -172,11 +187,16 @@ namespace Infrastructure.Services
             {
                 query = query.Where(a => a.DoctorClinic.ClinicId == queryParams.ClinicId.Value);
             }
+
             if (queryParams.Status.HasValue)
             {
                 query = query.Where(a => a.Status == queryParams.Status.Value);
             }
 
+            if (queryParams.PaymentMethod.HasValue)
+            {
+                query = query.Where(a => a.PaymentMethod == queryParams.PaymentMethod.Value);
+            }
 
             TimeZoneInfo egyptTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
             DateTime egyptNowTime = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, egyptTimeZone);
@@ -234,7 +254,6 @@ namespace Infrastructure.Services
                     PatientPhoneNumber = a.PatientPhoneNumber,
                     PatientAddress = a.PatientAddress ?? "",
 
-                    
                     QueueNumber = a.QueueNumber,
                     AppointmentDate = a.AppointmentDate,
                     CreatedAt = a.CreatedAt,
@@ -248,6 +267,13 @@ namespace Infrastructure.Services
                         ? a.CancelledByEmployee.User.FullName
                         : "",
                     Status = a.Status,
+
+                    // إضافة طريقة الدفع للـ Response DTO
+                    PaymentMethod = a.PaymentMethod,
+                    PaymentMethodText = a.PaymentMethod == PaymentMethod.Cash ? "نقدي (كاش)" :
+                                        a.PaymentMethod == PaymentMethod.VodafoneCash ? "فودافون كاش" :
+                                        a.PaymentMethod == PaymentMethod.InstaPay ? "إنستا باي" : "غير محدد",
+
                     ConsultationFee = a.ConsultationFee,
                     DiscountAmount = a.DiscountAmount,
                     TotalMaterialsCost = a.TotalMaterialsCost,
@@ -295,6 +321,7 @@ namespace Infrastructure.Services
             {
                 query = query.Where(a => a.EmployeeId == queryParams.EmployeeId);
             }
+
             if (queryParams.ClinicId.HasValue)
             {
                 query = query.Where(a => a.DoctorClinic.ClinicId == queryParams.ClinicId.Value);
@@ -303,6 +330,11 @@ namespace Infrastructure.Services
             if (queryParams.Status.HasValue)
             {
                 query = query.Where(a => a.Status == queryParams.Status.Value);
+            }
+
+            if (queryParams.PaymentMethod.HasValue)
+            {
+                query = query.Where(a => a.PaymentMethod == queryParams.PaymentMethod.Value);
             }
 
             TimeZoneInfo egyptTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
@@ -361,6 +393,10 @@ namespace Infrastructure.Services
                                  a.Status == AppointmentStatus.InProgress ? "مدفوع (قيد التنفيذ)" :
                                  a.Status == AppointmentStatus.Completed ? "مكتمل" : a.Status.ToString(),
 
+                    PaymentMethodText = a.PaymentMethod == PaymentMethod.Cash ? "نقدي (كاش)" :
+                                        a.PaymentMethod == PaymentMethod.VodafoneCash ? "فودافون كاش" :
+                                        a.PaymentMethod == PaymentMethod.InstaPay ? "إنستا باي" : "غير محدد",
+
                     a.ConsultationFee,
                     a.DiscountAmount,
                     NetFee = a.ConsultationFee - a.DiscountAmount,
@@ -383,21 +419,22 @@ namespace Infrastructure.Services
             worksheet.Cell(1, 2).Value = "اسم المريض";
             worksheet.Cell(1, 3).Value = "رقم الهاتف";
             worksheet.Cell(1, 4).Value = "عنوان المريض";
-            worksheet.Cell(1, 5).Value = "العيادة / الخدمة"; 
+            worksheet.Cell(1, 5).Value = "العيادة / الخدمة";
             worksheet.Cell(1, 6).Value = "رقم الدور";
             worksheet.Cell(1, 7).Value = "تاريخ الحجز";
             worksheet.Cell(1, 8).Value = "الطبيب";
             worksheet.Cell(1, 9).Value = "الموظف المسئول";
             worksheet.Cell(1, 10).Value = "حالة الحجز";
-            worksheet.Cell(1, 11).Value = "سعر الكشف";
-            worksheet.Cell(1, 12).Value = "قيمة الخصم";
-            worksheet.Cell(1, 13).Value = "صافي الكشف";
-            worksheet.Cell(1, 14).Value = "تكلفة الأدوات";
-            worksheet.Cell(1, 15).Value = "الإجمالي المحصل";
-            worksheet.Cell(1, 16).Value = "نسبة الطبيب %";
-            worksheet.Cell(1, 17).Value = "أرباح الطبيب";
-            worksheet.Cell(1, 18).Value = "نسبة العيادة %";
-            worksheet.Cell(1, 19).Value = "أرباح العيادة";
+            worksheet.Cell(1, 11).Value = "طريقة الدفع";
+            worksheet.Cell(1, 12).Value = "سعر الكشف";
+            worksheet.Cell(1, 13).Value = "قيمة الخصم";
+            worksheet.Cell(1, 14).Value = "صافي الكشف";
+            worksheet.Cell(1, 15).Value = "تكلفة الأدوات";
+            worksheet.Cell(1, 16).Value = "الإجمالي المحصل";
+            worksheet.Cell(1, 17).Value = "نسبة الطبيب %";
+            worksheet.Cell(1, 18).Value = "أرباح الطبيب";
+            worksheet.Cell(1, 19).Value = "نسبة العيادة %";
+            worksheet.Cell(1, 20).Value = "أرباح العيادة";
 
             var headerRow = worksheet.Row(1);
             headerRow.Style.Font.Bold = true;
@@ -416,21 +453,22 @@ namespace Infrastructure.Services
                 worksheet.Cell(rowIdx, 8).Value = item.DoctorName;
                 worksheet.Cell(rowIdx, 9).Value = item.EmployeeName;
                 worksheet.Cell(rowIdx, 10).Value = item.StatusText;
-                worksheet.Cell(rowIdx, 11).Value = item.ConsultationFee;
-                worksheet.Cell(rowIdx, 12).Value = item.DiscountAmount;
-                worksheet.Cell(rowIdx, 13).Value = item.NetFee;
-                worksheet.Cell(rowIdx, 14).Value = item.TotalMaterialsCost;
-                worksheet.Cell(rowIdx, 15).Value = item.NetAppointmentAmount;
-                worksheet.Cell(rowIdx, 16).Value = item.DoctorPercentage;
-                worksheet.Cell(rowIdx, 17).Value = item.DoctorEarnings;
-                worksheet.Cell(rowIdx, 18).Value = item.CenterPercentage;
-                worksheet.Cell(rowIdx, 19).Value = item.CenterEarnings;
+                worksheet.Cell(rowIdx, 11).Value = item.PaymentMethodText; 
+                worksheet.Cell(rowIdx, 12).Value = item.ConsultationFee;
+                worksheet.Cell(rowIdx, 13).Value = item.DiscountAmount;
+                worksheet.Cell(rowIdx, 14).Value = item.NetFee;
+                worksheet.Cell(rowIdx, 15).Value = item.TotalMaterialsCost;
+                worksheet.Cell(rowIdx, 16).Value = item.NetAppointmentAmount;
+                worksheet.Cell(rowIdx, 17).Value = item.DoctorPercentage;
+                worksheet.Cell(rowIdx, 18).Value = item.DoctorEarnings;
+                worksheet.Cell(rowIdx, 19).Value = item.CenterPercentage;
+                worksheet.Cell(rowIdx, 20).Value = item.CenterEarnings;
                 rowIdx++;
             }
 
             if (rowIdx > 2)
             {
-                var dataRange = worksheet.Range(1, 1, rowIdx - 1, 19);
+                var dataRange = worksheet.Range(1, 1, rowIdx - 1, 20);
                 dataRange.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
                 dataRange.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
             }
@@ -448,6 +486,7 @@ namespace Infrastructure.Services
             workbook.SaveAs(stream);
             return stream.ToArray();
         }
+   
         public async Task<ApiResponse<bool>> CancelAppointmentAsync(int appointmentId, string currentUserId)
         {
             using var transaction = await _context.Database.BeginTransactionAsync();
@@ -550,14 +589,14 @@ namespace Infrastructure.Services
                 return new ApiResponse<bool>($"حدث خطأ أثناء حذف الحجز: {ex.Message}", 500, false);
             }
         }
-        public async Task<ApiResponse<bool>> MarkAppointmentAsPaidAsync(int appointmentId, string currentUserId)
+        public async Task<ApiResponse<bool>> MarkAppointmentAsPaidAsync(int appointmentId, PaymentMethod paymentMethod, string currentUserId)
         {
             using var transaction = await _context.Database.BeginTransactionAsync();
             try
             {
                 var appointment = await _context.Appointments
                          .Include(a => a.TreasuryTransaction)
-                         .Include(a => a.DoctorWalletTransaction) 
+                         .Include(a => a.DoctorWalletTransaction)
                          .FirstOrDefaultAsync(a => a.Id == appointmentId);
 
                 if (appointment == null)
@@ -607,14 +646,16 @@ namespace Infrastructure.Services
 
                 appointment.Status = AppointmentStatus.InProgress;
 
+                appointment.PaymentMethod = paymentMethod;
+
                 _context.Appointments.Update(appointment);
                 await _context.SaveChangesAsync();
 
                 await transaction.CommitAsync();
 
-                return new ApiResponse<bool>(true, "تم تحديث حالة الحجز إلى مدفوع (قيد التنفيذ) بنجاح", 200, true);
+                return new ApiResponse<bool>(true, "تم تحديث حالة الحجز إلى مدفوع وتسجيل طريقة الدفع بنجاح", 200, true);
             }
-            catch(Exception ex)
+            catch (Exception ex)
             {
                 await transaction.RollbackAsync();
 
@@ -712,7 +753,6 @@ namespace Infrastructure.Services
                     PatientPhoneNumber = a.PatientPhoneNumber,
                     PatientAddress = a.PatientAddress ?? "",
 
-                    
                     QueueNumber = a.QueueNumber,
                     AppointmentDate = a.AppointmentDate,
                     CreatedAt = a.CreatedAt,
@@ -726,6 +766,12 @@ namespace Infrastructure.Services
                         ? a.CancelledByEmployee.User.FullName
                         : "",
                     Status = a.Status,
+
+                    PaymentMethod = a.PaymentMethod,
+                    PaymentMethodText = a.PaymentMethod == PaymentMethod.Cash ? "نقدي (كاش)" :
+                                   a.PaymentMethod == PaymentMethod.VodafoneCash ? "فودافون كاش" :
+                                   a.PaymentMethod == PaymentMethod.InstaPay ? "إنستا باي" : "غير محدد",
+                 
                     ConsultationFee = a.ConsultationFee,
                     DiscountAmount = a.DiscountAmount,
                     TotalMaterialsCost = a.TotalMaterialsCost,
@@ -854,6 +900,7 @@ namespace Infrastructure.Services
 
                 if (isPaid)
                 {
+                    appointment.PaymentMethod = model.PaymentMethod;
                     decimal treasuryAmount = model.ConsultationFee - model.DiscountAmount;
 
                     if (existingIncomeTransaction != null)
@@ -881,6 +928,7 @@ namespace Infrastructure.Services
                 }
                 else
                 {
+                    appointment.PaymentMethod = null;
                     if (existingIncomeTransaction != null)
                     {
                         _context.TreasuryTransactions.Remove(existingIncomeTransaction);
@@ -926,7 +974,10 @@ namespace Infrastructure.Services
             {
                 query = query.Where(a => a.Status == queryParams.Status.Value);
             }
-
+            if (queryParams.PaymentMethod.HasValue)
+            {
+                query = query.Where(a => a.PaymentMethod == queryParams.PaymentMethod.Value);
+            }
             TimeZoneInfo egyptTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
             DateTime egyptNowTime = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, egyptTimeZone);
             DateOnly egyptToday = DateOnly.FromDateTime(egyptNowTime);
@@ -1019,6 +1070,8 @@ namespace Infrastructure.Services
 
                 ClinicName = appointment.DoctorClinic?.Clinic?.Name ?? "غير متوفر",
 
+                PaymentMethod = appointment.PaymentMethod,
+
                 ConsultationFee = appointment.ConsultationFee,
                 DiscountAmount = appointment.DiscountAmount,
                 FinalPaidAmount = appointment.ConsultationFee - appointment.DiscountAmount,
@@ -1057,7 +1110,7 @@ namespace Infrastructure.Services
                 {
                     Id = a.Id,
                     PatientName = a.PatientName,
-
+                    PaymentMethod = a.PaymentMethod,
                     ClinicName = a.DoctorClinic.Clinic != null ? a.DoctorClinic.Clinic.Name : "غير متوفر",
                     QueueNumber = a.QueueNumber,
                     Status = a.Status,

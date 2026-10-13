@@ -90,6 +90,9 @@ namespace Infrastructure.Data.Configurations
                 .WithMany(dc => dc.Appointments)
                 .HasForeignKey(a => a.DoctorClinicId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            builder.Property(t => t.PaymentMethod)
+                .IsRequired(false); 
         }
     }
 }

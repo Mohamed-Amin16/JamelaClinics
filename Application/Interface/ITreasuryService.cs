@@ -12,6 +12,7 @@ namespace Application.Interface
     public interface ITreasuryService
     {
         Task<ApiResponse<bool>> AddExpenseAsync(CreateExpenseDto dto, string currentUserId);
+        Task<ApiResponse<bool>> AddTreasuryDepositAsync(AddTreasuryDepositDto dto, string currentUserId);
         Task<ApiResponse<PagedResult<TreasuryTransactionResponseDto>>> GetTreasuryTransactionsReportAsync(TreasuryQueryParameters queryParams);
         Task<ApiResponse<TreasuryReportResponseDto>> GetTreasurySummaryAsync(TreasuryQueryParameters queryParams);
 

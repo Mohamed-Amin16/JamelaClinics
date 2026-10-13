@@ -2,6 +2,7 @@
 using Application.DTOs.Appointment;
 using Application.Interface;
 using Domain.Common;
+using Domain.Enums;
 using Infrastructure.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -103,23 +104,23 @@ namespace API.Controllers
         }
 
 
+
         [HttpPatch("{id}/pay")]
         [Authorize(Roles = "Reception,Admin")]
-        public async Task<IActionResult> MarkAsPaid(int id)
+        public async Task<IActionResult> MarkAsPaid(int id, PaymentMethod paymentMethod)
         {
             string currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
             if (string.IsNullOrEmpty(currentUserId))
                 return Unauthorized(new ApiResponse<bool>("غير مصرح، يجب تسجيل الدخول", 401, false));
 
-            var result = await _appointmentService.MarkAppointmentAsPaidAsync(id, currentUserId);
+            var result = await _appointmentService.MarkAppointmentAsPaidAsync(id, paymentMethod, currentUserId);
 
             if (!result.IsSuccess)
                 return StatusCode(result.StatusCode, result);
 
             return Ok(result);
         }
-
         [HttpPatch("{id}/complete")]
         [Authorize(Roles = "Reception,Doctor")]
         public async Task<IActionResult> CompleteAppointment(int id)

@@ -14,6 +14,6 @@ namespace Application.DTOs.SpecialOfferBooking
         
         public int DoctorScheduleId { get; set; }
         public int DoctorClinicId { get; set; }
-
+        
     }
 }
