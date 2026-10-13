@@ -54,6 +54,7 @@ namespace Infrastructure.Services
             return new ApiResponse<IEnumerable<ClinicResponseDto>>(clinics, "Clinics retrieved successfully.", 200, true);
         }
 
+
         public async Task<ApiResponse<ClinicResponseDto>> GetClinicByIdAsync(int id)
         {
             var clinicDto = await _context.Clinics

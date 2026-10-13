@@ -514,8 +514,6 @@ namespace Infrastructure.Services
                 if (appointment == null)
                     return new ApiResponse<bool>("الحجز غير موجود", 404, false);
 
-                if (appointment.Status != AppointmentStatus.Cancelled)
-                    return new ApiResponse<bool>("عذراً، لا يمكن حذف الحجز نهائياً إلا إذا كانت حالته ملغياً", 400, false);
 
                 var employee = await _context.Employees
                     .FirstOrDefaultAsync(e => e.UserId == currentUserId);
@@ -533,12 +531,18 @@ namespace Infrastructure.Services
                     _context.DoctorWalletTransactions.Remove(appointment.DoctorWalletTransaction);
                 }
 
+                if (appointment.SpecialOfferBooking != null)
+                {
+                    appointment.SpecialOfferBooking.AppointmentId = null;
+                    appointment.SpecialOfferBooking.IsRedeemed = false;
+                }
+
                 _context.Appointments.Remove(appointment);
                 await _context.SaveChangesAsync();
 
                 await transaction.CommitAsync();
 
-                return new ApiResponse<bool>(true, "تم حذف الحجز نهائياً من النظام بنجاح", 200, true);
+                return new ApiResponse<bool>(true, "تم حذف الحجز نهائياً وإعادة تفعيل العرض الخاص بنجاح", 200, true);
             }
             catch (Exception ex)
             {
