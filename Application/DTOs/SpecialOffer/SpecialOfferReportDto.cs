@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Domain.Enums;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -23,6 +24,7 @@ namespace Application.DTOs.SpecialOffer
         public string PatientPhoneNumber { get; set; } = string.Empty;
         public string PatientAddress { get; set; } = string.Empty;
         public decimal PaidAmount { get; set; }
+        public PaymentMethod PaymentMethod { get; set; }
         public bool IsRedeemed { get; set; }
         public string CreatedByEmployeeName { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; }

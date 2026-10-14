@@ -202,6 +202,7 @@ namespace Infrastructure.Services
                     PatientAddress = b.PatientAddress,
                     PaidAmount = b.PaidAmount,
                     IsRedeemed = b.IsRedeemed,
+                    PaymentMethod = b.PaymentMethod,
                     CreatedByEmployeeName = b.Employee != null && b.Employee.User != null ? b.Employee.User.FullName : "غير معروف",
                     CreatedAt = b.CreatedAt
                 }).ToList()
