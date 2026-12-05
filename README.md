@@ -37,8 +37,9 @@ Designed to streamline day-to-day clinic management alongside financial and oper
 
 ## Live Links & Demo Access
 
-- **Frontend Application:** https://jamela-clinic-v2.vercel.app/
-- **Swagger UI (API Documentation & Testing):** https://jamelaclinic.runasp.net/swagger/index.html
+- **System Walkthrough Video:** [Watch Full Demo Video](https://drive.google.com/file/d/12k4adrRmqzEeXBu8D4opayIwBJ9XbVtU/view?usp=drivesdk)
+- **Frontend Application:** [https://jamela-clinic-v2.vercel.app/](https://jamela-clinic-v2.vercel.app/)
+- **Swagger UI (API Documentation & Testing):** [https://jamelaclinic.runasp.net/swagger/index.html](https://jamelaclinic.runasp.net/swagger/index.html)
 - **Demo Admin Credentials:**
   - **Email:** `Admin@JamelaClinic`
   - **Password:** `Admin@123321`
